@@ -18,8 +18,14 @@ class HtmlParserUseCase @Inject constructor() {
         private val LETTER_REGEX = Regex("[A-Ha-h]")
     }
 
-    fun parse(html: String): ExtractedQuestionBank {
-        Timber.d("Starting parse, HTML length: ${html.length}")
+    /**
+     * 解析作业 HTML。
+     * @param useStudentAnswerAsFallback 当页面未公布正确答案时，是否使用"我的答案"(stuAnswerContent)作为正确答案回退。
+     *                                   首次解析应传 false，以便统计 missingCorrectAnswerCount 交由 UI 提示用户确认；
+     *                                   用户确认后再传 true 重新解析。
+     */
+    fun parse(html: String, useStudentAnswerAsFallback: Boolean = false): ExtractedQuestionBank {
+        Timber.d("Starting parse, HTML length: ${html.length}, useStudentAnswerAsFallback=$useStudentAnswerAsFallback")
         val startTime = System.currentTimeMillis()
 
         val doc: Document = try {
@@ -43,33 +49,38 @@ class HtmlParserUseCase @Inject constructor() {
 
         val questions = mutableListOf<ExtractedQuestion>()
         var skippedCount = 0
-        var unsupportedTypeCount = 0
+        var missingCorrectAnswerCount = 0
         var processedCount = 0
 
         for ((index, div) in questionDivs.withIndex()) {
             try {
-                val type = parseQuestionType(div)
-
-                when (type) {
+                when (val type = parseQuestionType(div, useStudentAnswerAsFallback)) {
                     QuestionType.SINGLE_CHOICE, QuestionType.MULTIPLE_CHOICE, QuestionType.TRUE_FALSE -> {
                         val content = ExtractedQuestion.sanitizeContent(parseQuestionContent(div))
                         val options = parseOptions(div)
-                        val correctAnswer = parseCorrectAnswer(div)
+                        val correctAnswer = parseCorrectAnswer(div, useStudentAnswerAsFallback)
                         val correctIndices = lettersToIndices(correctAnswer)
 
-                        if (content.isNotBlank() && options.isNotEmpty() && correctAnswer.isNotBlank()) {
-                            questions.add(
-                                ExtractedQuestion(
-                                    type = type,
-                                    content = content,
-                                    options = options,
-                                    correctAnswer = correctAnswer,
-                                    correctIndices = correctIndices
+                        when {
+                            content.isNotBlank() && options.isNotEmpty() && correctAnswer.isNotBlank() -> {
+                                questions.add(
+                                    ExtractedQuestion(
+                                        type = type,
+                                        content = content,
+                                        options = options,
+                                        correctAnswer = correctAnswer,
+                                        correctIndices = correctIndices
+                                    )
                                 )
-                            )
-                            processedCount++
-                        } else {
-                            skippedCount++
+                                processedCount++
+                            }
+                            // 有题目和选项、但没有正确答案（作业未公布答案）
+                            content.isNotBlank() && options.isNotEmpty() -> {
+                                missingCorrectAnswerCount++
+                            }
+                            else -> {
+                                skippedCount++
+                            }
                         }
                     }
                     QuestionType.FILL_BLANK -> {
@@ -123,26 +134,26 @@ class HtmlParserUseCase @Inject constructor() {
         }
 
         val elapsed = System.currentTimeMillis() - startTime
-        Timber.d("Parse complete in ${elapsed}ms. Valid: $processedCount/$totalQuestions, Skipped (no answer): $skippedCount, Unsupported type: $unsupportedTypeCount")
+        Timber.d("Parse complete in ${elapsed}ms. Valid: $processedCount/$totalQuestions, Missing correct answer: $missingCorrectAnswerCount, Skipped: $skippedCount")
 
         return ExtractedQuestionBank(
             name = bankName,
             questions = questions,
             skippedCount = skippedCount,
-            unsupportedTypeCount = unsupportedTypeCount
+            missingCorrectAnswerCount = missingCorrectAnswerCount
         )
     }
 
-    private fun parseQuestionType(div: org.jsoup.nodes.Element): QuestionType {
+    private fun parseQuestionType(div: org.jsoup.nodes.Element, useStudentAnswerAsFallback: Boolean): QuestionType {
         val typeSpan = div.select("span.colorShallow").first()
-        val typeText = typeSpan?.text()?.trim() ?: return inferTypeFromStructure(div)
+        val typeText = typeSpan?.text()?.trim() ?: return inferTypeFromStructure(div, useStudentAnswerAsFallback)
         return when {
             typeText.contains("单选题") -> QuestionType.SINGLE_CHOICE
             typeText.contains("多选题") -> QuestionType.MULTIPLE_CHOICE
             typeText.contains("判断题") -> QuestionType.TRUE_FALSE
             typeText.contains("填空题") -> QuestionType.FILL_BLANK
             typeText.contains("简答题") -> QuestionType.SHORT_ANSWER
-            else -> inferTypeFromStructure(div)
+            else -> inferTypeFromStructure(div, useStudentAnswerAsFallback)
         }
     }
 
@@ -152,13 +163,13 @@ class HtmlParserUseCase @Inject constructor() {
      * - 正确答案有多个字母 → 多选题
      * - 正确答案只有一个字母 → 单选题
      */
-    private fun inferTypeFromStructure(div: org.jsoup.nodes.Element): QuestionType {
+    private fun inferTypeFromStructure(div: org.jsoup.nodes.Element, useStudentAnswerAsFallback: Boolean): QuestionType {
         // 有填空答案区 → 填空题
         if (div.select("dl.mark_fill dd.rightAnswerContent").isNotEmpty()) {
             return QuestionType.FILL_BLANK
         }
         // 从正确答案推断
-        val correctAnswer = parseCorrectAnswer(div)
+        val correctAnswer = parseCorrectAnswer(div, useStudentAnswerAsFallback)
         if (correctAnswer.length > 1) {
             return QuestionType.MULTIPLE_CHOICE
         }
@@ -213,7 +224,8 @@ class HtmlParserUseCase @Inject constructor() {
         return emptyList()
     }
 
-    private fun parseCorrectAnswer(div: org.jsoup.nodes.Element): String {
+    private fun parseCorrectAnswer(div: org.jsoup.nodes.Element, useStudentAnswerAsFallback: Boolean): String {
+        // 优先查找正确答案标注
         val correctSpan = div.select("span.rightAnswerContent").first()
         if (correctSpan != null) {
             return correctSpan.text().trim()
@@ -229,6 +241,19 @@ class HtmlParserUseCase @Inject constructor() {
             val letterMatch = LETTER_REGEX.find(text)
             if (letterMatch != null) {
                 return letterMatch.value.uppercase()
+            }
+        }
+
+        // 回退：某些作业查看页不公布正确答案，只显示学生答案（我的答案）。
+        // 仅在用户确认后（useStudentAnswerAsFallback=true）才使用学生答案作为正确答案。
+        if (useStudentAnswerAsFallback) {
+            val stuAnswerSpan = div.select("span.stuAnswerContent").first()
+            if (stuAnswerSpan != null) {
+                val text = stuAnswerSpan.text().trim()
+                if (text.isNotBlank()) {
+                    Timber.d("parseCorrectAnswer: 未找到正确答案元素，使用学生答案作为回退: '$text'")
+                    return text.uppercase()
+                }
             }
         }
 

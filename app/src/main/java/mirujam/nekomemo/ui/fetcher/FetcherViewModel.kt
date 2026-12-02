@@ -41,11 +41,18 @@ class FetcherViewModel @Inject constructor(
 
     private var parseJob: Job? = null
 
+    /** 待用户确认后用学生答案回退重新解析的 HTML 缓存 */
+    private var pendingHtml: String? = null
+
     fun setCurrentUrl(url: String) {
         _uiState.value = _uiState.value.copy(currentUrl = url, urlInput = url)
     }
 
-    fun parseHtml(html: String) {
+    /**
+     * @param useStudentAnswerAsFallback 当页面未公布正确答案时，是否使用"我的答案"作为正确答案回退。
+     *                                   首次调用传 false；用户在对话框确认后传 true 重新解析。
+     */
+    fun parseHtml(html: String, useStudentAnswerAsFallback: Boolean = false) {
         if (html.isBlank()) {
             Timber.w("parseHtml: HTML is blank")
             _uiState.value = _uiState.value.copy(
@@ -76,7 +83,7 @@ class FetcherViewModel @Inject constructor(
 
         parseJob?.cancel()
         parseJob = viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isParsing = true, parseResult = null)
+            _uiState.value = _uiState.value.copy(isParsing = true, parseResult = null, showFallbackDialog = false)
             
             try {
                 val safeHtml = if (htmlSize > WARNING_HTML_SIZE) {
@@ -88,13 +95,25 @@ class FetcherViewModel @Inject constructor(
                 
                 val result = withTimeoutOrNull(PARSE_TIMEOUT_MS.milliseconds) {
                     withContext(Dispatchers.Default) {
-                        htmlParserUseCase.parse(safeHtml)
+                        htmlParserUseCase.parse(safeHtml, useStudentAnswerAsFallback)
                     }
                 } ?: run {
                     Timber.e("Parsing timed out after ${PARSE_TIMEOUT_MS}ms")
                     _uiState.value = _uiState.value.copy(
                         parseResult = UiText.StringResource(R.string.fetcher_error_timeout),
                         isParsing = false
+                    )
+                    return@launch
+                }
+
+                // 首次解析（未启用回退）时，若检测到作业未公布正确答案，弹对话框让用户确认是否用"我的答案"回退
+                if (!useStudentAnswerAsFallback && result.missingCorrectAnswerCount > 0) {
+                    Timber.d("Detected ${result.missingCorrectAnswerCount} question(s) without correct answer, prompting user for fallback")
+                    pendingHtml = safeHtml
+                    _uiState.value = _uiState.value.copy(
+                        isParsing = false,
+                        showFallbackDialog = true,
+                        fallbackMissingCount = result.missingCorrectAnswerCount
                     )
                     return@launch
                 }
@@ -154,6 +173,27 @@ class FetcherViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    /** 用户在对话框确认：使用"我的答案"作为正确答案回退，重新解析并继续提取 */
+    fun confirmUseStudentAnswerFallback() {
+        val html = pendingHtml
+        pendingHtml = null
+        if (html.isNullOrBlank()) {
+            Timber.w("confirmUseStudentAnswerFallback: pendingHtml is null/blank")
+            return
+        }
+        Timber.d("confirmUseStudentAnswerFallback: re-parsing with student answer fallback")
+        parseHtml(html, useStudentAnswerAsFallback = true)
+    }
+
+    /** 用户在对话框取消：提示作业未开放正确答案，不继续提取 */
+    fun cancelFallback() {
+        pendingHtml = null
+        _uiState.value = _uiState.value.copy(
+            showFallbackDialog = false,
+            parseResult = UiText.StringResource(R.string.fetcher_no_correct_answer)
+        )
     }
 
     fun getExtractedJson(): String? {

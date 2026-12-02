@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -44,6 +45,7 @@ import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -99,6 +101,8 @@ fun FetcherScreen(
     val parseResult = uiState.parseResult
     val currentUrl = uiState.currentUrl.ifBlank { "https://i.chaoxing.com" }
     val navigateToExtract = uiState.navigateToExtract
+    val showFallbackDialog = uiState.showFallbackDialog
+    val fallbackMissingCount = uiState.fallbackMissingCount
 
     var showHtmlSheet by rememberSaveable { mutableStateOf(false) }
     var htmlContent by rememberSaveable { mutableStateOf("") }
@@ -196,7 +200,7 @@ fun FetcherScreen(
         ) { heightStr ->
             val height = heightStr.toIntOrNull() ?: 0
             if (height > 0) {
-                val targetHeight = with(density) { (height * density.density).toInt().coerceAtLeast(500).dp }
+                val targetHeight = (height * density.density).toInt().coerceAtLeast(500).dp
                 webViewHeight = targetHeight
                 Timber.d("Fixed WebView height to: $targetHeight")
             }
@@ -314,6 +318,24 @@ fun FetcherScreen(
                 }
             }
         }
+    }
+
+    if (showFallbackDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelFallback() },
+            title = { Text(stringResource(R.string.fetcher_fallback_dialog_title)) },
+            text = { Text(stringResource(R.string.fetcher_fallback_dialog_message, fallbackMissingCount)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmUseStudentAnswerFallback() }) {
+                    Text(stringResource(R.string.fetcher_fallback_dialog_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelFallback() }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
     }
 
     Scaffold(

@@ -13,6 +13,7 @@ object ExtractedQuestionBankSerializer {
             bank.category?.let { json.put("category", it) }
             json.put("skippedCount", bank.skippedCount.coerceAtLeast(0))
             json.put("unsupportedTypeCount", bank.unsupportedTypeCount.coerceAtLeast(0))
+            json.put("missingCorrectAnswerCount", bank.missingCorrectAnswerCount.coerceAtLeast(0))
 
             val questionsArray = org.json.JSONArray()
 
@@ -88,17 +89,18 @@ object ExtractedQuestionBankSerializer {
             val category = json.optString("category", "").takeIf { it.isNotBlank() }
             val skippedCount = json.optInt("skippedCount", 0).coerceAtLeast(0)
             val unsupportedTypeCount = json.optInt("unsupportedTypeCount", 0).coerceAtLeast(0)
+            val missingCorrectAnswerCount = json.optInt("missingCorrectAnswerCount", 0).coerceAtLeast(0)
 
             val questionsArray = json.optJSONArray("questions")
 
             if (questionsArray == null) {
                 Timber.d("fromJson: No 'questions' array found, creating empty bank with name='$name'")
-                return ExtractedQuestionBank(name, emptyList(), category = category, skippedCount = skippedCount, unsupportedTypeCount = unsupportedTypeCount)
+                return ExtractedQuestionBank(name, emptyList(), category = category, skippedCount = skippedCount, unsupportedTypeCount = unsupportedTypeCount, missingCorrectAnswerCount = missingCorrectAnswerCount)
             }
 
             if (questionsArray.length() == 0) {
                 Timber.d("fromJson: Empty questions array for bank '$name'")
-                return ExtractedQuestionBank(name, emptyList(), category = category, skippedCount = skippedCount, unsupportedTypeCount = unsupportedTypeCount)
+                return ExtractedQuestionBank(name, emptyList(), category = category, skippedCount = skippedCount, unsupportedTypeCount = unsupportedTypeCount, missingCorrectAnswerCount = missingCorrectAnswerCount)
             }
 
             val validQuestions = mutableListOf<ExtractedQuestion>()
@@ -162,10 +164,10 @@ object ExtractedQuestionBankSerializer {
 
             if (validQuestions.isEmpty() && questionsArray.length() > 0) {
                 Timber.e("fromJson: All ${questionsArray.length()} questions failed to parse!")
-                return ExtractedQuestionBank(name, emptyList(), category = category, skippedCount = skippedCount, unsupportedTypeCount = unsupportedTypeCount + questionsArray.length())
+                return ExtractedQuestionBank(name, emptyList(), category = category, skippedCount = skippedCount, unsupportedTypeCount = unsupportedTypeCount + questionsArray.length(), missingCorrectAnswerCount = missingCorrectAnswerCount)
             }
 
-            val result = ExtractedQuestionBank(name, validQuestions, category = category, skippedCount = skippedCount, unsupportedTypeCount = unsupportedTypeCount)
+            val result = ExtractedQuestionBank(name, validQuestions, category = category, skippedCount = skippedCount, unsupportedTypeCount = unsupportedTypeCount, missingCorrectAnswerCount = missingCorrectAnswerCount)
             Timber.d("fromJson: Successfully parsed ${validQuestions.size}/${questionsArray.length()} questions for bank '$name'")
             result
 

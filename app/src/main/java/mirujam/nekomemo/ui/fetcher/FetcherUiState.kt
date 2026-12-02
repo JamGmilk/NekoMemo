@@ -8,5 +8,9 @@ data class FetcherUiState(
     val currentUrl: String = "https://i.chaoxing.com",
     val urlInput: String = "https://i.chaoxing.com",
     val navigateToExtract: Boolean = false,
-    val extractedJson: String? = null
+    val extractedJson: String? = null,
+    /** 是否显示"未找到正确答案，是否使用我的答案"确认对话框 */
+    val showFallbackDialog: Boolean = false,
+    /** 对话框中展示的缺少正确答案的题目数量 */
+    val fallbackMissingCount: Int = 0
 )

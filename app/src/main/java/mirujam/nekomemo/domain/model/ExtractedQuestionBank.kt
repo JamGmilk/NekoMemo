@@ -22,5 +22,7 @@ data class ExtractedQuestionBank(
     val questions: List<ExtractedQuestion>,
     val category: String? = null,
     val skippedCount: Int = 0,
-    val unsupportedTypeCount: Int = 0
+    val unsupportedTypeCount: Int = 0,
+    /** 有题目内容和选项、但页面未公布正确答案的题目数量。仅在未启用学生答案回退时统计。 */
+    val missingCorrectAnswerCount: Int = 0
 )
