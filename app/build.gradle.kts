@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "mirujam.nekomemo"
     compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "mirujam.nekomemo"
@@ -44,7 +45,11 @@ android {
     }
 
     testOptions {
-        unitTests.isReturnDefaultValues = true
+        unitTests {
+            isReturnDefaultValues = true
+            // 将 -Dhtml.path=... 透传到测试 JVM，便于用任意本地 HTML 文件验证解析结果
+            all { it.systemProperty("html.path", System.getProperty("html.path")) }
+        }
     }
 }
 
