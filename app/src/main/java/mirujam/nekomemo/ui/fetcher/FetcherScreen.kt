@@ -26,12 +26,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ZoomIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -45,7 +45,6 @@ import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -79,6 +78,7 @@ import kotlinx.coroutines.launch
 import mirujam.nekomemo.R
 import mirujam.nekomemo.navigation.Route
 import mirujam.nekomemo.ui.component.AppTopBar
+import mirujam.nekomemo.ui.component.DialogWithIcon
 import mirujam.nekomemo.ui.component.LocalSnackbarHostState
 import mirujam.nekomemo.ui.theme.AppShapes
 import mirujam.nekomemo.ui.theme.ProgressIndicatorThinShapes
@@ -321,19 +321,15 @@ fun FetcherScreen(
     }
 
     if (showFallbackDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.cancelFallback() },
-            title = { Text(stringResource(R.string.fetcher_fallback_dialog_title)) },
-            text = { Text(stringResource(R.string.fetcher_fallback_dialog_message, fallbackMissingCount)) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.confirmUseStudentAnswerFallback() }) {
-                    Text(stringResource(R.string.fetcher_fallback_dialog_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.cancelFallback() }) {
-                    Text(stringResource(R.string.common_cancel))
-                }
+        DialogWithIcon(
+            onDismiss = { viewModel.cancelFallback() },
+            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+            title = stringResource(R.string.fetcher_fallback_dialog_title),
+            confirmText = stringResource(R.string.fetcher_fallback_dialog_confirm),
+            onConfirm = { viewModel.confirmUseStudentAnswerFallback() },
+            dismissText = stringResource(R.string.common_cancel),
+            content = {
+                Text(stringResource(R.string.fetcher_fallback_dialog_message, fallbackMissingCount))
             }
         )
     }
