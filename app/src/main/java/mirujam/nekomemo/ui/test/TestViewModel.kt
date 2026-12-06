@@ -164,6 +164,7 @@ class TestViewModel @Inject constructor(
     }
 
     fun finishTest() {
+        autoNextJob?.cancel()
         _uiState.update { it.copy(isFinished = true) }
     }
 
