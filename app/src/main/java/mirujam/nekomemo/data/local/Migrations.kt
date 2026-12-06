@@ -83,17 +83,48 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         }
         banksCursor.close()
 
-        // 6. Drop the old `question_banks` and rename the temp table into place.
-        db.execSQL("DROP TABLE IF EXISTS `question_banks`")
-        db.execSQL("ALTER TABLE `question_banks_temp` RENAME TO `question_banks`")
+        // 6. Back up the old `questions` rows into a plain table without foreign keys,
+        //    so that dropping the old `question_banks` can never cascade-delete them.
+        db.execSQL("DROP TABLE IF EXISTS `questions_backup`")
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS `questions_backup` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `questionBankId` INTEGER NOT NULL,
+                `text` TEXT NOT NULL,
+                `options` TEXT NOT NULL,
+                `correctIndex` INTEGER NOT NULL
+            )
+        """.trimIndent())
 
-        // 7. Create the v2 indices on `question_banks`.
+        val questionsCursor = db.query("SELECT `id`, `questionBankId`, `text`, `options`, `correctIndex` FROM `questions`")
+        while (questionsCursor.moveToNext()) {
+            db.execSQL(
+                "INSERT INTO `questions_backup` (`id`, `questionBankId`, `text`, `options`, `correctIndex`) VALUES (?, ?, ?, ?, ?)",
+                arrayOf<Any?>(
+                    questionsCursor.getLong(0),
+                    questionsCursor.getLong(1),
+                    questionsCursor.getString(2),
+                    questionsCursor.getString(3),
+                    questionsCursor.getInt(4)
+                )
+            )
+        }
+        questionsCursor.close()
+
+        // 7. Drop the old tables child-first. At this point no table holds a foreign key
+        //    to them, so the migration is safe even if foreign keys are enabled.
+        db.execSQL("DROP TABLE IF EXISTS `questions`")
+        db.execSQL("DROP TABLE IF EXISTS `question_banks`")
+
+        // 8. Put the new `question_banks` table into place and create its indices.
+        db.execSQL("ALTER TABLE `question_banks_temp` RENAME TO `question_banks`")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_question_banks_createdAt` ON `question_banks` (`createdAt`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_question_banks_categoryId` ON `question_banks` (`categoryId`)")
 
-        // 8. Create the new `questions_temp` table WITHOUT the `version` column.
+        // 9. Create the new `questions` table (without the `version` column) referencing
+        //    the already-renamed `question_banks`, then restore the backed-up rows.
         db.execSQL("""
-            CREATE TABLE IF NOT EXISTS `questions_temp` (
+            CREATE TABLE IF NOT EXISTS `questions` (
                 `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                 `questionBankId` INTEGER NOT NULL,
                 `text` TEXT NOT NULL,
@@ -103,27 +134,13 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
             )
         """.trimIndent())
 
-        // 9. Copy `questions` rows into the temp table, dropping the `version` column.
-        val questionsCursor = db.query("SELECT `id`, `questionBankId`, `text`, `options`, `correctIndex` FROM `questions`")
-        while (questionsCursor.moveToNext()) {
-            val id = questionsCursor.getLong(0)
-            val questionBankId = questionsCursor.getLong(1)
-            val text = questionsCursor.getString(2)
-            val options = questionsCursor.getString(3)
-            val correctIndex = questionsCursor.getInt(4)
+        db.execSQL("""
+            INSERT INTO `questions` (`id`, `questionBankId`, `text`, `options`, `correctIndex`)
+            SELECT `id`, `questionBankId`, `text`, `options`, `correctIndex` FROM `questions_backup`
+        """.trimIndent())
+        db.execSQL("DROP TABLE IF EXISTS `questions_backup`")
 
-            db.execSQL(
-                "INSERT INTO `questions_temp` (`id`, `questionBankId`, `text`, `options`, `correctIndex`) VALUES (?, ?, ?, ?, ?)",
-                arrayOf<Any?>(id, questionBankId, text, options, correctIndex)
-            )
-        }
-        questionsCursor.close()
-
-        // 10. Drop the old `questions` and rename the temp table into place.
-        db.execSQL("DROP TABLE IF EXISTS `questions`")
-        db.execSQL("ALTER TABLE `questions_temp` RENAME TO `questions`")
-
-        // 11. Recreate the index on `questions.questionBankId`.
+        // 10. Recreate the index on `questions.questionBankId`.
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_questions_questionBankId` ON `questions` (`questionBankId`)")
     }
 }
