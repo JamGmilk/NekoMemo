@@ -205,6 +205,13 @@
     <string name="settings_language_desc">Change app language</string>
     <string name="settings_open_source">Open Source</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="settings_check_update">Check for Update</string>
+    <string name="settings_check_update_up_to_date">You are up to date</string>
+    <string name="settings_check_update_failed">Failed to check for updates. Please try again later.</string>
+    <string name="settings_update_available_title">Update Available</string>
+    <string name="settings_update_available_message">Version %1$s</string>
+    <string name="settings_update_available_desc">Open GitHub to view the release notes and download the latest version.</string>
+    <string name="settings_update_available_confirm">Open GitHub</string>
     <string name="settings_category_management">Category Management</string>
     <string name="settings_category_management_desc">Add, rename, or delete categories</string>
     <string name="settings_add_category">Add Category</string>

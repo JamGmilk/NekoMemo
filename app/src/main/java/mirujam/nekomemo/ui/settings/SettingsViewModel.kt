@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mirujam.nekomemo.BuildConfig
 import mirujam.nekomemo.R
 import mirujam.nekomemo.domain.model.Category
 import mirujam.nekomemo.data.preferences.TestPreferenceRepository
@@ -28,7 +29,10 @@ import mirujam.nekomemo.data.repository.QuestionRepository
 import mirujam.nekomemo.ui.fetcher.FetcherViewModel
 import mirujam.nekomemo.ui.model.UiText
 import mirujam.nekomemo.ui.shared.SharedDataStore
+import org.json.JSONObject
 import timber.log.Timber
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.Collator
 import java.util.Locale
 import javax.inject.Inject
@@ -45,6 +49,12 @@ sealed class LoadLocalHtmlResult {
     data object Empty : LoadLocalHtmlResult()
     data class TooLarge(val sizeBytes: Int) : LoadLocalHtmlResult()
     data object ReadFailed : LoadLocalHtmlResult()
+}
+
+sealed class UpdateCheckResult {
+    data class UpdateAvailable(val version: String, val url: String) : UpdateCheckResult()
+    data object UpToDate : UpdateCheckResult()
+    data object Error : UpdateCheckResult()
 }
 
 private fun categoryErrorMessage(@StringRes resId: Int, vararg args: Any): CategoryOperationResult.Error =
@@ -88,6 +98,12 @@ class SettingsViewModel @Inject constructor(
     private val _categoryEvent = Channel<CategoryOperationResult>(Channel.BUFFERED)
     val categoryEvent = _categoryEvent.receiveAsFlow()
 
+    private val _isCheckingUpdate = MutableStateFlow(false)
+    val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate.asStateFlow()
+
+    private val _updateCheckResult = Channel<UpdateCheckResult>(Channel.BUFFERED)
+    val updateCheckResult = _updateCheckResult.receiveAsFlow()
+
     init {
         viewModelScope.launch {
             categoryRepository.ensureDefaultCategory()
@@ -116,6 +132,69 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.deleteAllData()
         }
+    }
+
+    /** 检查 GitHub 上的最新 release，结果通过 [updateCheckResult] 下发。 */
+    fun checkForUpdate() {
+        if (_isCheckingUpdate.value) return
+        viewModelScope.launch {
+            _isCheckingUpdate.value = true
+            val result = withContext(Dispatchers.IO) {
+                val release = fetchLatestRelease()
+                when {
+                    release == null -> UpdateCheckResult.Error
+                    compareVersions(release.first, BuildConfig.VERSION_NAME) > 0 ->
+                        UpdateCheckResult.UpdateAvailable(release.first, release.second)
+                    else -> UpdateCheckResult.UpToDate
+                }
+            }
+            _isCheckingUpdate.value = false
+            _updateCheckResult.send(result)
+        }
+    }
+
+    /** 返回 (tag_name, html_url)，失败返回 null。 */
+    private fun fetchLatestRelease(): Pair<String, String>? {
+        var connection: HttpURLConnection? = null
+        return try {
+            val url = URL(GITHUB_LATEST_RELEASE_URL)
+            connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.setRequestProperty("User-Agent", "NekoMemo")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val json = JSONObject(body)
+            val tag = json.optString("tag_name").orEmpty()
+            val htmlUrl = json.optString("html_url").orEmpty()
+            if (tag.isBlank() || htmlUrl.isBlank()) null else tag to htmlUrl
+        } catch (e: Exception) {
+            Timber.w(e, "checkForUpdate: failed to fetch latest release")
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    /** 比较两个语义化版本字符串，忽略前导 v/V。返回 a 与 b 的比较结果。 */
+    private fun compareVersions(a: String, b: String): Int {
+        fun toParts(version: String): List<Int> = version
+            .trim()
+            .trimStart('v', 'V')
+            .split('.')
+            .map { part -> part.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
+
+        val partsA = toParts(a)
+        val partsB = toParts(b)
+        val length = maxOf(partsA.size, partsB.size)
+        for (i in 0 until length) {
+            val x = partsA.getOrElse(i) { 0 }
+            val y = partsB.getOrElse(i) { 0 }
+            if (x != y) return x.compareTo(y)
+        }
+        return 0
     }
 
     /** 调试用：把从本地文件读取的 HTML 交给 Fetcher 流程解析。 */
@@ -230,6 +309,9 @@ class SettingsViewModel @Inject constructor(
     }
 
     companion object {
+        private const val GITHUB_LATEST_RELEASE_URL =
+            "https://api.github.com/repos/JamGmilk/NekoMemo/releases/latest"
+
         @SuppressLint("ConstantLocale")
         private val nameCollator: Collator = Collator.getInstance(Locale.getDefault()).apply {
             strength = Collator.PRIMARY

@@ -44,11 +44,13 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -116,6 +118,10 @@ fun SettingsScreen(
     var snackbarMessage by remember { mutableStateOf<String?>(null) }
     var snackbarTrigger by remember { mutableIntStateOf(0) }
 
+    // 检查更新
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<UpdateCheckResult.UpdateAvailable?>(null) }
+
     // 调试分区默认隐藏，连续点击关于区域的版本号 3 次后显示（不持久化）
     var showDebugSection by remember { mutableStateOf(false) }
     var versionTapCount by remember { mutableIntStateOf(0) }
@@ -128,6 +134,7 @@ fun SettingsScreen(
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val categoryError by viewModel.categoryError.collectAsStateWithLifecycle()
     val bankCountsByCategory by viewModel.bankCountsByCategory.collectAsStateWithLifecycle()
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val snackbarHostState = LocalSnackbarHostState.current
@@ -176,6 +183,25 @@ fun SettingsScreen(
     }
     val onLoadLocalHtmlClick = remember {
         { openHtmlLauncher.launch(arrayOf("text/html")) }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.updateCheckResult.collect { result ->
+            when (result) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    updateInfo = result
+                    showUpdateDialog = true
+                }
+                UpdateCheckResult.UpToDate -> {
+                    snackbarMessage = context.getString(R.string.settings_check_update_up_to_date)
+                    snackbarTrigger++
+                }
+                UpdateCheckResult.Error -> {
+                    snackbarMessage = context.getString(R.string.settings_check_update_failed)
+                    snackbarTrigger++
+                }
+            }
+        }
     }
 
     LaunchedEffect(snackbarTrigger) {
@@ -312,6 +338,26 @@ fun SettingsScreen(
         )
     }
 
+    if (showUpdateDialog && updateInfo != null) {
+        DialogWithIcon(
+            onDismiss = { showUpdateDialog = false },
+            icon = Icons.Outlined.SystemUpdate,
+            title = stringResource(R.string.settings_update_available_title),
+            subtitle = stringResource(R.string.settings_update_available_message, updateInfo!!.version),
+            confirmText = stringResource(R.string.settings_update_available_confirm),
+            onConfirm = {
+                showUpdateDialog = false
+                updateInfo?.url?.let { url ->
+                    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                }
+            },
+            dismissText = stringResource(R.string.common_cancel),
+            content = {
+                Text(stringResource(R.string.settings_update_available_desc))
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             AppTopBar(
@@ -389,7 +435,9 @@ fun SettingsScreen(
 
             AboutCard(
                 onOpenSourceClick = onOpenSourceClick,
-                onVersionClick = onVersionClick
+                onVersionClick = onVersionClick,
+                onCheckUpdate = viewModel::checkForUpdate,
+                isCheckingUpdate = isCheckingUpdate
             )
 
             if (showDebugSection) {
@@ -871,6 +919,8 @@ private fun DebugCard(
 private fun AboutCard(
     onOpenSourceClick: () -> Unit,
     onVersionClick: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    isCheckingUpdate: Boolean,
     modifier: Modifier = Modifier
 ) {
     SettingsCard(
@@ -922,27 +972,62 @@ private fun AboutCard(
                 }
             }
 
-            OutlinedButton(
-                onClick = onOpenSourceClick,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = AppShapes.large,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                OutlinedButton(
+                    onClick = onCheckUpdate,
+                    enabled = !isCheckingUpdate,
+                    modifier = Modifier.weight(1f),
+                    shape = AppShapes.large,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.settings_open_source),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Icon(
-                        imageVector = Icons.Outlined.ArrowOutward,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_check_update),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (isCheckingUpdate) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.SystemUpdate,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onOpenSourceClick,
+                    modifier = Modifier.weight(1f),
+                    shape = AppShapes.large,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_open_source),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.ArrowOutward,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
