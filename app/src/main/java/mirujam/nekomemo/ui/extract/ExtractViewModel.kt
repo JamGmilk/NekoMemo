@@ -155,13 +155,22 @@ class ExtractViewModel @Inject constructor(
             val result = categoryRepository.addCategory(importedName)
             return result.getOrElse {
                 Timber.e(it, "Failed to auto-create category, falling back to default")
-                // 获取默认分类的 ID
-                val defaultCategory = categoryRepository.getCategoryByName(Category.DEFAULT_CATEGORY_NAME)
-                return defaultCategory?.id ?: 1L
+                return getDefaultCategoryId()
             }
         }
 
-        return 1L // fallback
+        return getDefaultCategoryId()
+    }
+
+    /**
+     * 按名称查询默认分类的真实 ID，避免硬编码 ID 在不同数据库重建后失效。
+     * 默认分类缺失时补建；仍失败则抛出异常，由保存流程统一提示错误。
+     */
+    private suspend fun getDefaultCategoryId(): Long {
+        categoryRepository.getCategoryByName(Category.DEFAULT_CATEGORY_NAME)?.let { return it.id }
+        categoryRepository.ensureDefaultCategory()
+        return categoryRepository.getCategoryByName(Category.DEFAULT_CATEGORY_NAME)?.id
+            ?: throw IllegalStateException("Default category is missing")
     }
 
     fun onNavigatedBack() {
