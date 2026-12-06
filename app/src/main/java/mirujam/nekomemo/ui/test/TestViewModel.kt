@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -55,7 +56,11 @@ class TestViewModel @Inject constructor(
     private val shuffleQuestions: Boolean = savedStateHandle["shuffleQuestions"] ?: false
     private val shuffleOptions: Boolean = savedStateHandle["shuffleOptions"] ?: false
 
-    private val rawQuestions: StateFlow<List<QuestionUiModel>> = repository.getQuestionsForBank(bankId)
+    /**
+     * 数据库题目流。初始值为 null，用于区分"尚未从数据库收到结果"与"题库确实为空"，
+     * 避免空题库时一直等待非空列表。
+     */
+    private val rawQuestions: StateFlow<List<QuestionUiModel>?> = repository.getQuestionsForBank(bankId)
         .map { domainQuestions ->
             val models = QuestionUiModel.fromDomainModels(domainQuestions)
             if (shuffleOptions) {
@@ -71,7 +76,7 @@ class TestViewModel @Inject constructor(
             }
         }
         .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val directAnswer: StateFlow<Boolean> = testPreferenceRepository.directAnswer
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
@@ -95,7 +100,7 @@ class TestViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val models = withTimeout(QUESTIONS_LOAD_TIMEOUT_MS.milliseconds) {
-                    rawQuestions.first { it.isNotEmpty() }
+                    rawQuestions.filterNotNull().first()
                 }
                 val finalQuestions = if (shuffleQuestions) models.shuffled() else models
                 hasShuffledQuestions = shuffleQuestions
@@ -172,7 +177,7 @@ class TestViewModel @Inject constructor(
 
     fun resetTest() {
         autoNextJob?.cancel()
-        val baseQuestions = rawQuestions.value
+        val baseQuestions = rawQuestions.value ?: emptyList()
         val finalQuestions = if (hasShuffledQuestions) baseQuestions.shuffled() else baseQuestions
         _uiState.update {
             it.copy(
