@@ -18,7 +18,7 @@ interface QuestionDao {
     fun getQuestionsForBank(bankId: Long): Flow<List<QuestionEntity>>
 
     /** 统一查询：query 为空时 LIKE '%%' 匹配所有行，等价于无条件查询 */
-    @Query("SELECT * FROM questions WHERE questionBankId = :bankId AND text LIKE '%' || :query || '%' ORDER BY id")
+    @Query("SELECT * FROM questions WHERE questionBankId = :bankId AND text LIKE '%' || :query || '%' ESCAPE '\\' ORDER BY id")
     fun queryQuestionsForBank(bankId: Long, query: String): Flow<List<QuestionEntity>>
 
     @Query("SELECT * FROM questions WHERE questionBankId = :bankId ORDER BY id")

@@ -59,7 +59,13 @@ class QuestionRepository @Inject constructor(
 
     /** 统一查询：query 为空时返回所有题目，非空时按文本搜索 */
     fun queryQuestionsForBank(bankId: Long, query: String): Flow<List<Question>> =
-        questionDao.queryQuestionsForBank(bankId, query).map { it.toDomainQuestionModels() }
+        questionDao.queryQuestionsForBank(bankId, escapeLikeQuery(query)).map { it.toDomainQuestionModels() }
+
+    /** 转义 LIKE 通配符，避免用户输入的 %、_ 被当作模式匹配 */
+    private fun escapeLikeQuery(query: String): String = query
+        .replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")
 
     suspend fun getQuestionsForBankSync(bankId: Long): List<Question> =
         questionDao.getQuestionsForBankSync(bankId).toDomainQuestionModels()

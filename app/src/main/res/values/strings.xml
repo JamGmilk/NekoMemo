@@ -31,6 +31,7 @@
     <string name="library_import_success">题库已导入</string>
     <string name="library_import_failed">题库导入失败</string>
     <string name="library_import_error">导入错误：%1$s</string>
+    <string name="library_export_error">导出失败：%1$s</string>
     <string name="library_sort">排序</string>
     <string name="library_sort_newest">最新优先</string>
     <string name="library_sort_oldest">最早优先</string>

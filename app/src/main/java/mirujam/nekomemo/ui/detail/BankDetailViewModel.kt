@@ -54,6 +54,10 @@ class BankDetailViewModel @Inject constructor(
         .map { it?.categoryId ?: 0L }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
 
+    /** 题库内题目总数，不受搜索过滤影响 */
+    val totalQuestionCount: StateFlow<Int> = repository.getQuestionCountForBank(bankId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     private val _showEditDialog = MutableStateFlow(false)
     val showEditDialog: StateFlow<Boolean> = _showEditDialog.asStateFlow()
 

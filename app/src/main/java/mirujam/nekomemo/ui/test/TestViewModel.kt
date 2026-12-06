@@ -89,7 +89,11 @@ class TestViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(TestUiState())
     val uiState: StateFlow<TestUiState> = _uiState.asStateFlow()
 
-    private var hasShuffledQuestions = false
+    /** 按测试配置生成题目列表：可选打乱，并截取用户选择的数量。 */
+    private fun buildTestQuestions(models: List<QuestionUiModel>): List<QuestionUiModel> {
+        val base = if (shuffleQuestions) models.shuffled() else models
+        return if (questionCount in 1 until base.size) base.take(questionCount) else base
+    }
 
     init {
         viewModelScope.launch {
@@ -102,8 +106,7 @@ class TestViewModel @Inject constructor(
                 val models = withTimeout(QUESTIONS_LOAD_TIMEOUT_MS.milliseconds) {
                     rawQuestions.filterNotNull().first()
                 }
-                val finalQuestions = if (shuffleQuestions) models.shuffled() else models
-                hasShuffledQuestions = shuffleQuestions
+                val finalQuestions = buildTestQuestions(models)
                 _uiState.update { it.copy(isLoading = false, questions = finalQuestions) }
             } catch (e: Exception) {
                 Timber.e(e, "Error loading questions for test")
@@ -178,8 +181,7 @@ class TestViewModel @Inject constructor(
 
     fun resetTest() {
         autoNextJob?.cancel()
-        val baseQuestions = rawQuestions.value ?: emptyList()
-        val finalQuestions = if (hasShuffledQuestions) baseQuestions.shuffled() else baseQuestions
+        val finalQuestions = buildTestQuestions(rawQuestions.value ?: emptyList())
         _uiState.update {
             it.copy(
                 selectedAnswers = emptyMap(),

@@ -42,7 +42,12 @@ class LibraryViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
-    private val exportDelegate = ExportDelegate(viewModelScope, bankExportImportUseCase)
+    private val exportDelegate = ExportDelegate(viewModelScope, bankExportImportUseCase) { e ->
+        _snackbarMessage.value = UiText.StringResource(
+            R.string.library_export_error,
+            arrayOf(e.message ?: "Unknown error")
+        )
+    }
     val exportState: StateFlow<ExportState> = exportDelegate.exportState
 
     val banks: StateFlow<List<QuestionBank>> = repository.getAllBanks()

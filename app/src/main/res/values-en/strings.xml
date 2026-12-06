@@ -30,6 +30,7 @@
     <string name="library_import_success">Bank imported successfully</string>
     <string name="library_import_failed">Failed to import bank</string>
     <string name="library_import_error">Import error: %1$s</string>
+    <string name="library_export_error">Export failed: %1$s</string>
     <string name="library_sort">Sort</string>
     <string name="library_sort_newest">Newest</string>
     <string name="library_sort_oldest">Oldest</string>

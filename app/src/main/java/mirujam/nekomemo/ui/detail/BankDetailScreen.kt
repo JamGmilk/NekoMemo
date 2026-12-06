@@ -109,7 +109,8 @@ fun BankDetailScreen(
     var showTestConfigDialog by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
 
-    val questionCount = questions?.size ?: 0
+    // 题库总数取自数据库，不受搜索过滤影响
+    val questionCount by viewModel.totalQuestionCount.collectAsStateWithLifecycle()
     val isSearchActive by remember { derivedStateOf { searchQuery.isNotBlank() } }
     val questionCountText = pluralStringResource(R.plurals.library_questions_count, questionCount, questionCount)
     val bankCategory = remember(bankCategoryId, categories) {

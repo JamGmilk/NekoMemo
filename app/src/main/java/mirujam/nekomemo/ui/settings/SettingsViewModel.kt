@@ -1,6 +1,5 @@
 package mirujam.nekomemo.ui.settings
 
-import android.annotation.SuppressLint
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -308,22 +307,27 @@ class SettingsViewModel @Inject constructor(
         return categoryErrorMessage(resId)
     }
 
+    // Collator 依赖系统语言，语言切换后需重建；按 Locale 缓存避免重复创建。
+    private var collatorLocale: Locale? = null
+    private var collator: Collator? = null
+
+    private fun categoryNameComparator(): Comparator<Category> {
+        val locale = Locale.getDefault()
+        if (collatorLocale != locale || collator == null) {
+            collator = Collator.getInstance(locale).apply { strength = Collator.PRIMARY }
+            collatorLocale = locale
+        }
+        val current = collator!!
+        return Comparator { a, b -> current.compare(a.name, b.name) }
+    }
+
+    private fun sortCategoriesWithGeneralFirst(list: List<Category>): List<Category> {
+        val (general, others) = list.partition { it.isDefault }
+        return general + others.sortedWith(categoryNameComparator())
+    }
+
     companion object {
         private const val GITHUB_LATEST_RELEASE_URL =
             "https://api.github.com/repos/JamGmilk/NekoMemo/releases/latest"
-
-        @SuppressLint("ConstantLocale")
-        private val nameCollator: Collator = Collator.getInstance(Locale.getDefault()).apply {
-            strength = Collator.PRIMARY
-        }
-
-        private val nameComparator: Comparator<Category> = Comparator { a, b ->
-            nameCollator.compare(a.name, b.name)
-        }
-
-        fun sortCategoriesWithGeneralFirst(list: List<Category>): List<Category> {
-            val (general, others) = list.partition { it.isDefault }
-            return general + others.sortedWith(nameComparator)
-        }
     }
 }

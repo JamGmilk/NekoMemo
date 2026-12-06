@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mirujam.nekomemo.domain.usecase.BankExportImportUseCase
 import mirujam.nekomemo.util.FileNameSanitizer
+import timber.log.Timber
 
 data class ExportState(
     val json: String? = null,
@@ -19,20 +20,27 @@ data class ExportState(
 
 class ExportDelegate(
     private val scope: CoroutineScope,
-    private val bankExportImportUseCase: BankExportImportUseCase
+    private val bankExportImportUseCase: BankExportImportUseCase,
+    private val onError: (Throwable) -> Unit = {}
 ) {
     private val _exportState = MutableStateFlow(ExportState())
     val exportState: StateFlow<ExportState> = _exportState.asStateFlow()
 
     fun prepareExport(bankId: Long, bankTitle: String) {
         scope.launch {
-            val json = withContext(Dispatchers.IO) {
-                bankExportImportUseCase.exportBankToJson(bankId)
+            try {
+                val json = withContext(Dispatchers.IO) {
+                    bankExportImportUseCase.exportBankToJson(bankId)
+                }
+                _exportState.value = ExportState(
+                    json = json,
+                    fileName = "${FileNameSanitizer.sanitize(bankTitle)}.nekomemo.json"
+                )
+            } catch (e: Exception) {
+                Timber.e(e, "prepareExport failed for bankId=$bankId")
+                _exportState.value = ExportState()
+                onError(e)
             }
-            _exportState.value = ExportState(
-                json = json,
-                fileName = "${FileNameSanitizer.sanitize(bankTitle)}.nekomemo.json"
-            )
         }
     }
 
