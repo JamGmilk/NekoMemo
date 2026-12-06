@@ -25,7 +25,6 @@
     <string name="library_duplicate_suffix"> (Copy)</string>
     <string name="library_duplicate_failed">Failed to duplicate bank</string>
     <string name="library_add">Add</string>
-    <string name="library_import_from_file">Import from file</string>
     <string name="library_import_from_json">Import from JSON</string>
     <string name="library_fetch_from_chaoxing">Fetch from 学习通</string>
     <string name="library_import_success">Bank imported successfully</string>
@@ -65,7 +64,10 @@
     <string name="fetcher_error_generic">Error: %1$s</string>
     <string name="fetcher_no_correct_answer">This homework does not publish correct answers</string>
     <string name="fetcher_fallback_dialog_title">Answers Not Published</string>
-    <string name="fetcher_fallback_dialog_message">%1$d question(s) do not publish correct answers. Use your answers instead? You may need to correct some of them manually.</string>
+    <plurals name="fetcher_fallback_dialog_message">
+        <item quantity="one">%1$d question does not publish a correct answer. Use your answer instead? You may need to correct it manually.</item>
+        <item quantity="other">%1$d questions do not publish correct answers. Use your answers instead? You may need to correct some of them manually.</item>
+    </plurals>
     <string name="fetcher_fallback_dialog_confirm">Use My Answers</string>
 
     <!-- Extract -->
@@ -75,10 +77,6 @@
         <item quantity="other">%1$d questions extracted</item>
     </plurals>
     <string name="extract_untitled_bank">Untitled Bank</string>
-    <plurals name="extract_partial_result">
-        <item quantity="one">Partial result (%1$d question)</item>
-        <item quantity="other">Partial result (%1$d questions)</item>
-    </plurals>
     <plurals name="extract_skipped_unsupported">
         <item quantity="one">%1$d skipped (unsupported question type)</item>
         <item quantity="other">%1$d skipped (unsupported question type)</item>
@@ -111,10 +109,8 @@
     <string name="json_import_select_file">Select File</string>
     <string name="json_import_clear">Clear</string>
     <string name="json_import_next">Next</string>
-    <string name="json_import_parsing">Parsing…</string>
     <string name="json_import_error_empty">Please enter or select JSON content</string>
     <string name="json_import_error_invalid">Invalid JSON format, cannot parse</string>
-    <string name="json_import_error_no_questions">No valid questions found, please check the JSON content</string>
     <string name="json_import_clipboard_empty">Clipboard is empty</string>
     <string name="json_import_pasted">Pasted</string>
     <string name="json_import_file_read_error">Failed to read file: %1$s</string>
@@ -125,10 +121,6 @@
     <!-- Bank Detail -->
     <string name="detail_add_question">Add Question</string>
     <string name="detail_no_questions">No questions in this bank</string>
-    <plurals name="detail_questions_count_filtered">
-        <item quantity="one">%1$d of %2$d question</item>
-        <item quantity="other">%1$d of %2$d questions</item>
-    </plurals>
     <string name="detail_start_test">Start Test</string>
     <string name="detail_delete_question_title">Delete Question?</string>
     <string name="detail_delete_question_message">This question will be permanently removed. This action cannot be undone.</string>
@@ -146,10 +138,6 @@
     <plurals name="detail_selected_questions_count">
         <item quantity="one">%1$d question</item>
         <item quantity="other">%1$d questions</item>
-    </plurals>
-    <plurals name="detail_questions_available">
-        <item quantity="one">%1$d question available</item>
-        <item quantity="other">%1$d questions available</item>
     </plurals>
     <string name="detail_shuffle_questions">Shuffle questions</string>
     <string name="detail_shuffle_options">Shuffle options</string>
@@ -215,7 +203,6 @@
     <string name="settings_update_available_desc">Open GitHub to view the release notes and download the latest version.</string>
     <string name="settings_update_available_confirm">Open GitHub</string>
     <string name="settings_category_management">Category Management</string>
-    <string name="settings_category_management_desc">Add, rename, or delete categories</string>
     <string name="settings_add_category">Add Category</string>
     <string name="settings_add_category_hint">Enter category name</string>
     <string name="settings_add_category_suggestion">Use course names for categories</string>
@@ -226,7 +213,6 @@
     <string name="settings_delete_category_confirm_empty">Delete category \'%1$s\'?</string>
     <string name="settings_delete_category_error">Cannot delete category with existing banks</string>
     <string name="settings_delete_category_default_error">Cannot delete the General category</string>
-    <string name="settings_category_already_exists">Category already exists</string>
     <string name="settings_category_empty_name">Category name cannot be empty</string>
     <string name="settings_category_name_exists">Category name already exists</string>
     <string name="settings_category_added">Category \'%1$s\' added</string>
@@ -251,7 +237,6 @@
     <string name="common_edit">Edit</string>
     <string name="common_back">Back</string>
     <string name="common_search">Search</string>
-    <string name="default_category">General</string>
     <string name="category_general_display">General</string>
     <string name="settings_category_reserved_name">Cannot use reserved name</string>
     <string name="question_type_single">Single Choice</string>
@@ -259,5 +244,4 @@
     <string name="question_type_true_false">True/False</string>
     <string name="question_type_fill_blank">Fill in the Blank</string>
     <string name="question_type_short_answer">Short Answer</string>
-    <string name="question_type_unknown">Unknown</string>
 </resources>

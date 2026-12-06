@@ -26,7 +26,6 @@
     <string name="library_duplicate_suffix">（副本）</string>
     <string name="library_duplicate_failed">题库复制失败</string>
     <string name="library_add">添加</string>
-    <string name="library_import_from_file">从文件导入</string>
     <string name="library_import_from_json">从 JSON 文件导入</string>
     <string name="library_fetch_from_chaoxing">从学习通抓取</string>
     <string name="library_import_success">题库已导入</string>
@@ -65,7 +64,9 @@
     <string name="fetcher_error_generic">错误：%1$s</string>
     <string name="fetcher_no_correct_answer">此作业未公布正确答案</string>
     <string name="fetcher_fallback_dialog_title">未公布正确答案</string>
-    <string name="fetcher_fallback_dialog_message">有 %1$d 道题未公布正确答案。是否改用「我的答案」作为正确答案？提取后你可能需要手动更正部分答案。</string>
+    <plurals name="fetcher_fallback_dialog_message">
+        <item quantity="other">有 %1$d 道题未公布正确答案。是否改用「我的答案」作为正确答案？提取后你可能需要手动更正部分答案。</item>
+    </plurals>
     <string name="fetcher_fallback_dialog_confirm">使用我的答案</string>
 
     <!-- Extract -->
@@ -74,9 +75,6 @@
         <item quantity="other">已提取 %1$d 道题</item>
     </plurals>
     <string name="extract_untitled_bank">未命名题库</string>
-    <plurals name="extract_partial_result">
-        <item quantity="other">部分结果（%1$d 道题）</item>
-    </plurals>
     <plurals name="extract_skipped_unsupported">
         <item quantity="other">已跳过 %1$d 道题（不支持的题型）</item>
     </plurals>
@@ -105,10 +103,8 @@
     <string name="json_import_select_file">选择文件</string>
     <string name="json_import_clear">清空</string>
     <string name="json_import_next">下一步</string>
-    <string name="json_import_parsing">正在解析…</string>
     <string name="json_import_error_empty">请输入或选择 JSON 内容</string>
     <string name="json_import_error_invalid">JSON 格式无效，无法解析</string>
-    <string name="json_import_error_no_questions">未找到有效题目，请检查 JSON 内容</string>
     <string name="json_import_clipboard_empty">剪贴板为空</string>
     <string name="json_import_pasted">已粘贴</string>
     <string name="json_import_file_read_error">读取文件失败：%1$s</string>
@@ -119,9 +115,6 @@
     <!-- Bank Detail -->
     <string name="detail_add_question">添加题目</string>
     <string name="detail_no_questions">此题库中暂无题目</string>
-    <plurals name="detail_questions_count_filtered">
-        <item quantity="other">已显示 %1$d / %2$d 道题</item>
-    </plurals>
     <string name="detail_start_test">开始测试</string>
     <string name="detail_delete_question_title">删除题目</string>
     <string name="detail_delete_question_message">此题目将被永久删除。此操作无法撤销。</string>
@@ -138,9 +131,6 @@
     <string name="detail_custom_count">自定义数量</string>
     <plurals name="detail_selected_questions_count">
         <item quantity="other">%1$d 道题</item>
-    </plurals>
-    <plurals name="detail_questions_available">
-        <item quantity="other">可用题目：%1$d 道</item>
     </plurals>
     <string name="detail_shuffle_questions">打乱题目</string>
     <string name="detail_shuffle_options">打乱选项</string>
@@ -205,7 +195,6 @@
     <string name="settings_update_available_desc">前往 GitHub 查看更新内容并下载最新版本</string>
     <string name="settings_update_available_confirm">前往 GitHub</string>
     <string name="settings_category_management">分类管理</string>
-    <string name="settings_category_management_desc">添加、重命名或删除分类</string>
     <string name="settings_add_category">添加分类</string>
     <string name="settings_add_category_hint">输入分类名称</string>
     <string name="settings_add_category_suggestion">建议使用课程名称命名分类</string>
@@ -216,7 +205,6 @@
     <string name="settings_delete_category_confirm_empty">确定要删除分类「%1$s」吗？</string>
     <string name="settings_delete_category_error">无法删除仍有题库的分类</string>
     <string name="settings_delete_category_default_error">无法删除通用分类</string>
-    <string name="settings_category_already_exists">分类已存在</string>
     <string name="settings_category_empty_name">分类名称不能为空</string>
     <string name="settings_category_name_exists">分类名称已存在</string>
     <string name="settings_category_added">分类「%1$s」已添加</string>
@@ -241,7 +229,6 @@
     <string name="common_edit">编辑</string>
     <string name="common_back">返回</string>
     <string name="common_search">搜索</string>
-    <string name="default_category">通用</string>
     <string name="category_general_display">通用</string>
     <string name="settings_category_reserved_name">无法使用保留名称</string>
     <string name="question_type_single">单选题</string>
@@ -249,5 +236,4 @@
     <string name="question_type_true_false">判断题</string>
     <string name="question_type_fill_blank">填空题</string>
     <string name="question_type_short_answer">简答题</string>
-    <string name="question_type_unknown">未知题型</string>
 </resources>
