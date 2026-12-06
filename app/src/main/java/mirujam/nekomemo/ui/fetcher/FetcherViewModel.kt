@@ -95,12 +95,8 @@ class FetcherViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isParsing = true, parseResult = null, showFallbackDialog = false)
             
             try {
-                val safeHtml = if (htmlSize > WARNING_HTML_SIZE) {
-                    Timber.d("parseHtml: Truncating HTML from $htmlSize to $MAX_HTML_SIZE for safety")
-                    html.take(MAX_HTML_SIZE)
-                } else {
-                    html
-                }
+                // 超过 MAX_HTML_SIZE 已在上面拒绝，这里无需再截断
+                val safeHtml = html
                 
                 val result = withTimeoutOrNull(PARSE_TIMEOUT_MS.milliseconds) {
                     withContext(Dispatchers.Default) {

@@ -142,6 +142,8 @@ class TestViewModel @Inject constructor(
         autoNextJob?.cancel()
         if (!autoNextOnCorrect.value) return
         val state = _uiState.value
+        // 复习模式只查看答案，不应自动跳题
+        if (state.isReviewing) return
         val question = state.questions.getOrNull(questionIndex) ?: return
         val selected = state.selectedAnswers[questionIndex]
         if (selected.isNullOrEmpty()) return

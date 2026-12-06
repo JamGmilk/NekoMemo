@@ -24,6 +24,8 @@ import mirujam.nekomemo.domain.model.QuestionBank
 import mirujam.nekomemo.domain.model.QuestionType
 import mirujam.nekomemo.domain.usecase.BankExportImportUseCase
 import mirujam.nekomemo.ui.model.QuestionUiModel
+import mirujam.nekomemo.ui.model.UiText
+import mirujam.nekomemo.R
 import mirujam.nekomemo.ui.shared.ExportDelegate
 import mirujam.nekomemo.ui.shared.ExportState
 import javax.inject.Inject
@@ -90,6 +92,13 @@ class BankDetailViewModel @Inject constructor(
 
     private var pendingDeleteQuestion: Question? = null
 
+    private val _snackbarMessage = MutableStateFlow<UiText?>(null)
+    val snackbarMessage: StateFlow<UiText?> = _snackbarMessage.asStateFlow()
+
+    fun clearSnackbarMessage() {
+        _snackbarMessage.value = null
+    }
+
     fun deleteQuestion(questionId: Long) {
         viewModelScope.launch {
             val question = repository.getQuestionById(questionId) ?: return@launch
@@ -118,6 +127,10 @@ class BankDetailViewModel @Inject constructor(
                 Timber.d("Deleted question ${question.id}")
             } catch (e: Exception) {
                 Timber.e(e, "Error deleting question")
+                _snackbarMessage.value = UiText.StringResource(
+                    R.string.library_delete_error,
+                    arrayOf(e.message ?: "Unknown error")
+                )
             } finally {
                 _showDeleteConfirmDialog.value = false
                 pendingDeleteQuestion = null
@@ -147,6 +160,10 @@ class BankDetailViewModel @Inject constructor(
                 onDeleted()
             } catch (e: Exception) {
                 Timber.e(e, "Error deleting bank")
+                _snackbarMessage.value = UiText.StringResource(
+                    R.string.library_delete_error,
+                    arrayOf(e.message ?: "Unknown error")
+                )
             } finally {
                 _showDeleteBankConfirmDialog.value = false
             }
@@ -171,10 +188,18 @@ class BankDetailViewModel @Inject constructor(
 
     fun updateBank(title: String, categoryId: Long) {
         viewModelScope.launch {
-            currentBank.value?.let { bank ->
-                val updated = bank.copy(title = title, categoryId = categoryId)
-                repository.updateBank(updated)
-                _showEditDialog.value = false
+            try {
+                currentBank.value?.let { bank ->
+                    val updated = bank.copy(title = title, categoryId = categoryId)
+                    repository.updateBank(updated)
+                    _showEditDialog.value = false
+                }
+            } catch (e: Exception) {
+                Timber.e(e, "Error updating bank")
+                _snackbarMessage.value = UiText.StringResource(
+                    R.string.library_edit_error,
+                    arrayOf(e.message ?: "Unknown error")
+                )
             }
         }
     }

@@ -66,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -118,7 +119,16 @@ fun BankDetailScreen(
     }
     val exportState by viewModel.exportState.collectAsStateWithLifecycle()
     val snackbarHostState = LocalSnackbarHostState.current
+    val context = LocalContext.current
+    val viewModelMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     var exportErrorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(viewModelMessage) {
+        viewModelMessage?.let {
+            snackbarHostState.showSnackbar(it.asString(context))
+            viewModel.clearSnackbarMessage()
+        }
+    }
 
     LaunchedEffect(exportErrorMessage) {
         exportErrorMessage?.let {
@@ -322,7 +332,7 @@ fun BankDetailScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             )
-        } else if (questionCount == 0) {
+        } else if (questionCount == 0 && questionList.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
