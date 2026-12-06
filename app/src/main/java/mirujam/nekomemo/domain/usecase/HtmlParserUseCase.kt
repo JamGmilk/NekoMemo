@@ -59,10 +59,10 @@ class HtmlParserUseCase @Inject constructor() {
                         val content = ExtractedQuestion.sanitizeContent(parseQuestionContent(div))
                         val options = parseOptions(div)
                         val correctAnswer = parseCorrectAnswer(div, useStudentAnswerAsFallback)
-                        val correctIndices = lettersToIndices(correctAnswer)
+                        val correctIndices = answerToIndices(correctAnswer, options)
 
                         when {
-                            content.isNotBlank() && options.isNotEmpty() && correctAnswer.isNotBlank() -> {
+                            content.isNotBlank() && options.isNotEmpty() && correctIndices.isNotEmpty() -> {
                                 questions.add(
                                     ExtractedQuestion(
                                         type = type,
@@ -168,9 +168,9 @@ class HtmlParserUseCase @Inject constructor() {
         if (div.select("dl.mark_fill dd.rightAnswerContent").isNotEmpty()) {
             return QuestionType.FILL_BLANK
         }
-        // 从正确答案推断
+        // 从正确答案推断：多个字母才是多选题，避免把“正确/错误”等中文答案误判为多选
         val correctAnswer = parseCorrectAnswer(div, useStudentAnswerAsFallback)
-        if (correctAnswer.length > 1) {
+        if (lettersToIndices(correctAnswer).size > 1) {
             return QuestionType.MULTIPLE_CHOICE
         }
         return QuestionType.SINGLE_CHOICE
@@ -315,6 +315,23 @@ class HtmlParserUseCase @Inject constructor() {
             val index = "ABCDEFGH".indexOf(ch.uppercaseChar())
             if (index >= 0) index else null
         }
+    }
+
+    /**
+     * 将正确答案转换为选项索引：
+     * 1. 优先按 A–H 字母解析，并过滤越界索引；
+     * 2. 字母解析失败时（如判断题的“正确/错误”），按选项文本匹配；
+     * 3. 仍无法匹配则返回空列表，调用方会将其视为“未公布正确答案”，不会带着空答案入库。
+     */
+    private fun answerToIndices(correctAnswer: String, options: List<String>): List<Int> {
+        val letterIndices = lettersToIndices(correctAnswer).filter { it in options.indices }
+        if (letterIndices.isNotEmpty() || correctAnswer.isBlank()) return letterIndices
+
+        val answer = correctAnswer.trim()
+        val matchedIndex = options.indexOfFirst { option ->
+            option.contains(answer, ignoreCase = true) || answer.contains(option, ignoreCase = true)
+        }
+        return if (matchedIndex >= 0) listOf(matchedIndex) else emptyList()
     }
 
     fun decodeHtmlFromJs(raw: String?): String {
