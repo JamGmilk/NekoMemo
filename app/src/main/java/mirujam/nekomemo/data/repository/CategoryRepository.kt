@@ -12,6 +12,7 @@ import mirujam.nekomemo.data.mapper.toDomainModel
 import mirujam.nekomemo.data.mapper.toDomainCategoryModels
 import mirujam.nekomemo.domain.model.Category
 import mirujam.nekomemo.domain.validator.DataValidator
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,8 +51,18 @@ class CategoryRepository @Inject constructor(
         if (existing != null) {
             return Result.success(existing.id)
         }
-        val id = categoryDao.insertCategory(CategoryEntity(name = trimmedName))
-        return Result.success(id)
+        return try {
+            Result.success(categoryDao.insertCategory(CategoryEntity(name = trimmedName)))
+        } catch (e: Exception) {
+            // 并发插入同名分类时唯一索引会抛约束异常，回查后按已存在处理，避免崩溃
+            val insertedByOther = categoryDao.getCategoryByName(trimmedName)
+            if (insertedByOther != null) {
+                Result.success(insertedByOther.id)
+            } else {
+                Timber.w(e, "Failed to insert category '$trimmedName'")
+                Result.failure(e)
+            }
+        }
     }
 
     suspend fun renameCategory(categoryId: Long, newName: String): Result<Unit> {
