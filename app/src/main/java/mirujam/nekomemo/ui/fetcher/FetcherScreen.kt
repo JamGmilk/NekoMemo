@@ -1,10 +1,9 @@
 package mirujam.nekomemo.ui.fetcher
 
 import android.annotation.SuppressLint
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -13,6 +12,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,8 +31,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,9 +77,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mirujam.nekomemo.R
 import mirujam.nekomemo.navigation.Route
+import mirujam.nekomemo.util.FileNameSanitizer
 import mirujam.nekomemo.ui.component.AppTopBar
 import mirujam.nekomemo.ui.component.DialogWithIcon
 import mirujam.nekomemo.ui.component.LocalSnackbarHostState
@@ -121,6 +125,28 @@ fun FetcherScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = LocalSnackbarHostState.current
     val localContext = LocalContext.current
+
+    var pendingHtmlToSave by remember { mutableStateOf<String?>(null) }
+    val saveHtmlLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/html")
+    ) { uri: Uri? ->
+        val html = pendingHtmlToSave
+        pendingHtmlToSave = null
+        if (uri == null || html == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    localContext.applicationContext.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(html.toByteArray(Charsets.UTF_8))
+                    } ?: throw java.io.IOException("Cannot open output stream")
+                }
+                snackbarHostState.showSnackbar(localContext.getString(R.string.fetcher_html_saved))
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to save HTML source")
+                snackbarHostState.showSnackbar(localContext.getString(R.string.fetcher_html_save_failed))
+            }
+        }
+    }
     val isSnackbarVisible = snackbarHostState.currentSnackbarData != null
     val fabPadding by animateDpAsState(targetValue = if (isSnackbarVisible) 64.dp else 0.dp, label = "fabPadding")
 
@@ -259,7 +285,6 @@ fun FetcherScreen(
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
-                val ctx = LocalContext.current
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -277,21 +302,19 @@ fun FetcherScreen(
                         )
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
-                            tooltip = { PlainTooltip { Text(stringResource(R.string.fetcher_copy_html)) } },
+                            tooltip = { PlainTooltip { Text(stringResource(R.string.fetcher_save_html)) } },
                             state = rememberTooltipState()
                         ) {
                             IconButton(
                                 onClick = {
-                                    val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(ClipData.newPlainText(ctx.getString(R.string.fetcher_html_source), htmlContent))
-                                    coroutineScope.launch {
-                                        snackbarHostState.showSnackbar(ctx.getString(R.string.fetcher_html_copied))
-                                    }
+                                    pendingHtmlToSave = htmlContent
+                                    val baseName = FileNameSanitizer.sanitize(pageTitle.ifBlank { "page" })
+                                    saveHtmlLauncher.launch("$baseName.html")
                                 }
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.ContentCopy,
-                                    contentDescription = stringResource(R.string.fetcher_copy_html),
+                                    imageVector = Icons.Outlined.SaveAlt,
+                                    contentDescription = stringResource(R.string.fetcher_save_html),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }

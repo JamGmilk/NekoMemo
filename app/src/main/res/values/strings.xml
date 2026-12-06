@@ -47,8 +47,9 @@
 
     <!-- Fetcher -->
     <string name="fetcher_html_source">HTML 源码</string>
-    <string name="fetcher_copy_html">复制 HTML</string>
-    <string name="fetcher_html_copied">HTML 已复制到剪贴板</string>
+    <string name="fetcher_save_html">保存 HTML</string>
+    <string name="fetcher_html_saved">HTML 已保存</string>
+    <string name="fetcher_html_save_failed">保存 HTML 失败</string>
     <string name="fetcher_no_html">没有可用的 HTML 内容</string>
     <string name="fetcher_view_html">查看 HTML</string>
     <string name="fetcher_toggle_zoom_controls">切换缩放控件</string>

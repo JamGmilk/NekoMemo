@@ -47,8 +47,9 @@
 
     <!-- Fetcher -->
     <string name="fetcher_html_source">HTML Source</string>
-    <string name="fetcher_copy_html">Copy HTML</string>
-    <string name="fetcher_html_copied">HTML copied to clipboard</string>
+    <string name="fetcher_save_html">Save HTML</string>
+    <string name="fetcher_html_saved">HTML saved</string>
+    <string name="fetcher_html_save_failed">Failed to save HTML</string>
     <string name="fetcher_no_html">No HTML content available</string>
     <string name="fetcher_view_html">View HTML</string>
     <string name="fetcher_toggle_zoom_controls">Toggle zoom controls</string>
