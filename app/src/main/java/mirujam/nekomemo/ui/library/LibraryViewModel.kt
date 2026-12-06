@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.FlowPreview
@@ -90,7 +91,8 @@ class LibraryViewModel @Inject constructor(
             SortMode.TITLE_ASC -> filtered.sortedWith(titleComparator)
             SortMode.TITLE_DESC -> filtered.sortedWith(titleComparator.reversed())
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val questionCounts: StateFlow<Map<Long, Int>> = repository.getQuestionCountsByBank()
         .map { list -> list.associate { it.bankId to it.count } }
