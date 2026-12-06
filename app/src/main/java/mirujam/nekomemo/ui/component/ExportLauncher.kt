@@ -9,8 +9,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mirujam.nekomemo.R
 import mirujam.nekomemo.ui.shared.ExportState
 
@@ -22,24 +27,33 @@ fun ExportLauncher(
 ) {
     val context = LocalContext.current
     val appContext = remember { context.applicationContext }
-    // Pre-format the error template in the Composable scope
-    val errorTemplate = context.getString(R.string.library_delete_error)
+    val errorTemplate = stringResource(R.string.library_delete_error)
     var capturedExportJson by remember { mutableStateOf<String?>(null) }
+    val coroutineScope = rememberCoroutineScope()
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
-        uri?.let {
-            val json = capturedExportJson ?: return@let
+        val json = capturedExportJson
+        capturedExportJson = null
+
+        if (uri == null || json == null) {
+            onClearExportState()
+            return@rememberLauncherForActivityResult
+        }
+
+        coroutineScope.launch {
             try {
-                appContext.contentResolver.openOutputStream(uri)?.use { stream ->
-                    stream.write(json.toByteArray(Charsets.UTF_8))
+                withContext(Dispatchers.IO) {
+                    appContext.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: throw java.io.IOException("Cannot open output stream")
                 }
             } catch (e: Exception) {
                 onExportError(errorTemplate.format(e.message ?: "Unknown error"))
+            } finally {
+                onClearExportState()
             }
-            onClearExportState()
-            capturedExportJson = null
         }
     }
 
