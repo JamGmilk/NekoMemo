@@ -62,9 +62,9 @@
     <string name="fetcher_error_no_questions">此页面未找到题目</string>
     <string name="fetcher_error_oom">错误：内存不足，页面过于复杂</string>
     <string name="fetcher_error_generic">错误：%1$s</string>
-    <string name="fetcher_no_correct_answer">此作业未开放正确答案</string>
-    <string name="fetcher_fallback_dialog_title">未找到正确答案</string>
-    <string name="fetcher_fallback_dialog_message">此作业有 %1$d 道题未公布正确答案。是否使用「我的答案」作为提取作业的答案？你可能需要手动更正错误答案。</string>
+    <string name="fetcher_no_correct_answer">此作业未公布正确答案</string>
+    <string name="fetcher_fallback_dialog_title">未公布正确答案</string>
+    <string name="fetcher_fallback_dialog_message">有 %1$d 道题未公布正确答案。是否改用「我的答案」作为正确答案？提取后你可能需要手动更正部分答案。</string>
     <string name="fetcher_fallback_dialog_confirm">使用我的答案</string>
 
     <!-- Extract -->

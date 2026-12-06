@@ -62,9 +62,9 @@
     <string name="fetcher_error_no_questions">No questions found on this page</string>
     <string name="fetcher_error_oom">Error: Out of memory. Page is too complex.</string>
     <string name="fetcher_error_generic">Error: %1$s</string>
-    <string name="fetcher_no_correct_answer">This homework does not reveal correct answers</string>
-    <string name="fetcher_fallback_dialog_title">No Correct Answers Found</string>
-    <string name="fetcher_fallback_dialog_message">%1$d question(s) in this homework do not reveal correct answers. Use your answers as the extracted answers? You may need to manually correct wrong answers.</string>
+    <string name="fetcher_no_correct_answer">This homework does not publish correct answers</string>
+    <string name="fetcher_fallback_dialog_title">Answers Not Published</string>
+    <string name="fetcher_fallback_dialog_message">%1$d question(s) do not publish correct answers. Use your answers instead? You may need to correct some of them manually.</string>
     <string name="fetcher_fallback_dialog_confirm">Use My Answers</string>
 
     <!-- Extract -->
