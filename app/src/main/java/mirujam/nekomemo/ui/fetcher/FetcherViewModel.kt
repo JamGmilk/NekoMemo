@@ -273,4 +273,7 @@ class FetcherViewModel @Inject constructor(
         sharedDataStore.clearSaveResult()
         return result
     }
+
+    /** 调试用：消费从设置页传入的本地 HTML（读取后即清空，仅返回一次）。 */
+    fun consumePendingLocalHtml(): String? = sharedDataStore.getAndClearPendingLocalHtml()
 }

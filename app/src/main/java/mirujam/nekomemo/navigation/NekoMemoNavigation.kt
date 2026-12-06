@@ -213,7 +213,13 @@ fun NekoMemoNavigation(
         }
 
         composable(Route.Settings.route) {
-            SettingsScreen()
+            SettingsScreen(
+                onNavigateToFetcher = {
+                    navController.navigate(Route.Fetcher.route) {
+                        launchSingleTop = true
+                    }
+                }
+            )
         }
 
         composable(Route.Fetcher.route) {

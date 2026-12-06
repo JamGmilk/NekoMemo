@@ -14,6 +14,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -103,6 +104,14 @@ fun FetcherScreen(
     val navigateToExtract = uiState.navigateToExtract
     val showFallbackDialog = uiState.showFallbackDialog
     val fallbackMissingCount = uiState.fallbackMissingCount
+
+    // 调试用：设置页传入的本地 HTML。同步消费以确保 WebView 不加载网络页面。
+    val localHtml = remember { viewModel.consumePendingLocalHtml() }
+    val isLocalMode = localHtml != null
+
+    LaunchedEffect(localHtml) {
+        localHtml?.let { viewModel.parseHtml(it) }
+    }
 
     var showHtmlSheet by rememberSaveable { mutableStateOf(false) }
     var htmlContent by rememberSaveable { mutableStateOf("") }
@@ -342,6 +351,7 @@ fun FetcherScreen(
                 navigationIcon = Icons.Outlined.Close,
                 onNavigationClick = { onBack() },
                 actions = {
+                    if (!isLocalMode) {
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Below),
                         tooltip = { PlainTooltip { Text(stringResource(R.string.fetcher_toggle_zoom_controls)) } },
@@ -369,10 +379,12 @@ fun FetcherScreen(
                             Icon(imageVector = Icons.Outlined.Code, contentDescription = stringResource(R.string.fetcher_view_html))
                         }
                     }
+                    }
                 }
             )
         },
         floatingActionButton = {
+            if (!isLocalMode) {
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
                 tooltip = { PlainTooltip { Text(stringResource(R.string.fetcher_extract)) } },
@@ -399,8 +411,33 @@ fun FetcherScreen(
                     Icon(Icons.Outlined.Description, stringResource(R.string.fetcher_extract), tint = MaterialTheme.colorScheme.onPrimary)
                 }
             }
+            }
         }
     ) { paddingValues ->
+        if (isLocalMode) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (isParsing) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (isParsing) {
+                        Text(
+                            text = stringResource(R.string.fetcher_local_parsing),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        } else {
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             Column(modifier = Modifier.fillMaxSize()) {
                 if (isLoading) {
@@ -588,6 +625,7 @@ fun FetcherScreen(
                     webViewRef.webView?.goBack()
                 }
             }
+        }
         }
     }
 }

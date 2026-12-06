@@ -224,6 +224,15 @@
     <string name="settings_category_renamed">Category renamed to \'%1$s\'</string>
     <string name="settings_category_deleted">Category \'%1$s\' deleted</string>
 
+    <!-- Debug -->
+    <string name="settings_debug">Debug</string>
+    <string name="settings_debug_load_local_html">Load Local HTML</string>
+    <string name="settings_debug_load_local_html_desc">Select a local HTML file to extract questions using the Chaoxing page rules</string>
+    <string name="settings_debug_read_failed">Unable to read the selected file</string>
+    <string name="settings_debug_file_too_large">File too large. Maximum size is %1$.1fMB.</string>
+    <string name="settings_debug_empty_html">The selected file is empty</string>
+    <string name="fetcher_local_parsing">Parsing local HTML…</string>
+
     <!-- General -->
     <string name="common_save">Save</string>
     <string name="migration_error">Database migration failed: %1$s. Please restart the app.</string>

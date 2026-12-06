@@ -30,6 +30,12 @@ class SharedDataStore @Inject constructor(
     private val _extractedJson = MutableStateFlow<String?>(null)
     val extractedJson: StateFlow<String?> = _extractedJson.asStateFlow()
 
+    /**
+     * 调试用：从设置页选择的本地 HTML 原文，交由 Fetcher 流程解析。
+     * 仅在内存中传递，读取后立即清空。
+     */
+    private val _pendingLocalHtml = MutableStateFlow<String?>(null)
+
     private val SAVE_RESULT_KEY = stringPreferencesKey("save_result")
 
     private val saveResult: Flow<String?> = dataStore.data.map { preferences ->
@@ -44,6 +50,17 @@ class SharedDataStore @Inject constructor(
 
     fun clearExtractedJson() {
         _extractedJson.value = null
+    }
+
+    fun setPendingLocalHtml(html: String) {
+        _pendingLocalHtml.value = html
+    }
+
+    /** 读取并清空待解析的本地 HTML，仅返回一次。 */
+    fun getAndClearPendingLocalHtml(): String? {
+        val html = _pendingLocalHtml.value
+        _pendingLocalHtml.value = null
+        return html
     }
 
     suspend fun setSaveResult(message: String): Boolean {

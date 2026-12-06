@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -28,8 +32,10 @@ import androidx.compose.material.icons.automirrored.outlined.NavigateNext
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowOutward
 import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
@@ -65,6 +71,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,10 +98,13 @@ import mirujam.nekomemo.ui.component.LocalSnackbarHostState
 import mirujam.nekomemo.ui.component.displayName
 import mirujam.nekomemo.ui.theme.AppShapes
 import mirujam.nekomemo.util.clearWebViewData
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @Composable
 fun SettingsScreen(
+    onNavigateToFetcher: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
@@ -105,6 +115,10 @@ fun SettingsScreen(
     var selectedCategory by remember { mutableStateOf<Category?>(null) }
     var snackbarMessage by remember { mutableStateOf<String?>(null) }
     var snackbarTrigger by remember { mutableIntStateOf(0) }
+
+    // 调试分区默认隐藏，连续点击关于区域的版本号 3 次后显示（不持久化）
+    var showDebugSection by remember { mutableStateOf(false) }
+    var versionTapCount by remember { mutableIntStateOf(0) }
 
     val bankCount by viewModel.bankCount.collectAsStateWithLifecycle()
     val totalQuestionCount by viewModel.totalQuestionCount.collectAsStateWithLifecycle()
@@ -119,6 +133,50 @@ fun SettingsScreen(
     val snackbarHostState = LocalSnackbarHostState.current
 
     val bottomBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BottomBarHeight
+
+    // 中断点击时重置计数，保证"连续"点击
+    LaunchedEffect(versionTapCount) {
+        if (versionTapCount in 1..2) {
+            delay(1500)
+            versionTapCount = 0
+        }
+    }
+
+    val onVersionClick: () -> Unit = {
+        if (!showDebugSection) {
+            versionTapCount++
+            if (versionTapCount >= 3) {
+                showDebugSection = true
+                versionTapCount = 0
+            }
+        }
+    }
+
+    val coroutineScope = rememberCoroutineScope()
+    val openHtmlLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            when (val result = viewModel.loadLocalHtml(context.contentResolver, uri)) {
+                LoadLocalHtmlResult.Success -> onNavigateToFetcher()
+                LoadLocalHtmlResult.Empty -> {
+                    snackbarMessage = context.getString(R.string.settings_debug_empty_html)
+                    snackbarTrigger++
+                }
+                is LoadLocalHtmlResult.TooLarge -> {
+                    val sizeInMB = result.sizeBytes / 1024.0 / 1024.0
+                    snackbarMessage = context.getString(R.string.settings_debug_file_too_large, sizeInMB)
+                    snackbarTrigger++
+                }
+                LoadLocalHtmlResult.ReadFailed -> {
+                    snackbarMessage = context.getString(R.string.settings_debug_read_failed)
+                    snackbarTrigger++
+                }
+            }
+        }
+    }
+    val onLoadLocalHtmlClick = remember {
+        { openHtmlLauncher.launch(arrayOf("text/html")) }
+    }
 
     LaunchedEffect(snackbarTrigger) {
         if (snackbarTrigger > 0) {
@@ -330,9 +388,13 @@ fun SettingsScreen(
             }
 
             AboutCard(
-                onOpenSourceClick = onOpenSourceClick
+                onOpenSourceClick = onOpenSourceClick,
+                onVersionClick = onVersionClick
             )
 
+            if (showDebugSection) {
+                DebugCard(onLoadLocalHtml = onLoadLocalHtmlClick)
+            }
 
         }
     }
@@ -764,8 +826,51 @@ private fun DataManagementCard(
 }
 
 @Composable
+private fun DebugCard(
+    onLoadLocalHtml: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    SettingsCard(
+        title = stringResource(R.string.settings_debug),
+        icon = Icons.Outlined.BugReport,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.settings_debug_load_local_html_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = onLoadLocalHtml,
+                modifier = Modifier.fillMaxWidth(),
+                shape = AppShapes.medium
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Code,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(stringResource(R.string.settings_debug_load_local_html))
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun AboutCard(
     onOpenSourceClick: () -> Unit,
+    onVersionClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     SettingsCard(
@@ -807,7 +912,12 @@ private fun AboutCard(
                     Text(
                         text = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onVersionClick
+                        )
                     )
                 }
             }

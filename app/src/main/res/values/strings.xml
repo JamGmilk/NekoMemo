@@ -214,6 +214,15 @@
     <string name="settings_category_renamed">分类已重命名为「%1$s」</string>
     <string name="settings_category_deleted">分类「%1$s」已删除</string>
 
+    <!-- Debug -->
+    <string name="settings_debug">调试</string>
+    <string name="settings_debug_load_local_html">加载本地 HTML</string>
+    <string name="settings_debug_load_local_html_desc">选择本地 HTML 文件，按学习通页面的规则解析并提取题目</string>
+    <string name="settings_debug_read_failed">无法读取所选文件</string>
+    <string name="settings_debug_file_too_large">文件过大，超出 %1$.1fMB 上限</string>
+    <string name="settings_debug_empty_html">所选文件内容为空</string>
+    <string name="fetcher_local_parsing">正在解析本地 HTML…</string>
+
     <!-- General -->
     <string name="common_save">保存</string>
     <string name="migration_error">数据库迁移失败：%1$s。请重启应用。</string>

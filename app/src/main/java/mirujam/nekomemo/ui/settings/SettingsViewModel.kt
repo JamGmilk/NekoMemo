@@ -1,10 +1,13 @@
 package mirujam.nekomemo.ui.settings
 
 import android.annotation.SuppressLint
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -14,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mirujam.nekomemo.R
 import mirujam.nekomemo.domain.model.Category
 import mirujam.nekomemo.data.preferences.TestPreferenceRepository
@@ -21,7 +25,10 @@ import mirujam.nekomemo.data.preferences.ThemeMode
 import mirujam.nekomemo.data.preferences.ThemePreferenceRepository
 import mirujam.nekomemo.data.repository.CategoryRepository
 import mirujam.nekomemo.data.repository.QuestionRepository
+import mirujam.nekomemo.ui.fetcher.FetcherViewModel
 import mirujam.nekomemo.ui.model.UiText
+import mirujam.nekomemo.ui.shared.SharedDataStore
+import timber.log.Timber
 import java.text.Collator
 import java.util.Locale
 import javax.inject.Inject
@@ -33,6 +40,13 @@ sealed class CategoryOperationResult {
     data class Error(val message: UiText) : CategoryOperationResult()
 }
 
+sealed class LoadLocalHtmlResult {
+    data object Success : LoadLocalHtmlResult()
+    data object Empty : LoadLocalHtmlResult()
+    data class TooLarge(val sizeBytes: Int) : LoadLocalHtmlResult()
+    data object ReadFailed : LoadLocalHtmlResult()
+}
+
 private fun categoryErrorMessage(@StringRes resId: Int, vararg args: Any): CategoryOperationResult.Error =
     CategoryOperationResult.Error(UiText.StringResource(resId, arrayOf(*args)))
 
@@ -41,7 +55,8 @@ class SettingsViewModel @Inject constructor(
     private val repository: QuestionRepository,
     private val categoryRepository: CategoryRepository,
     private val themePreferenceRepository: ThemePreferenceRepository,
-    private val testPreferenceRepository: TestPreferenceRepository
+    private val testPreferenceRepository: TestPreferenceRepository,
+    private val sharedDataStore: SharedDataStore
 ) : ViewModel() {
 
     val bankCount: StateFlow<Int> = repository.getBankCount()
@@ -100,6 +115,38 @@ class SettingsViewModel @Inject constructor(
     fun clearAllData() {
         viewModelScope.launch {
             repository.deleteAllData()
+        }
+    }
+
+    /** 调试用：把从本地文件读取的 HTML 交给 Fetcher 流程解析。 */
+    fun setPendingLocalHtml(html: String) {
+        sharedDataStore.setPendingLocalHtml(html)
+    }
+
+    /**
+     * 调试用：读取本地 HTML 文件，校验后写入 SharedDataStore，交由 Fetcher 流程解析。
+     * 在 IO 线程执行，避免阻塞主线程。
+     */
+    suspend fun loadLocalHtml(contentResolver: ContentResolver, uri: Uri): LoadLocalHtmlResult {
+        return withContext(Dispatchers.IO) {
+            try {
+                val html = contentResolver.openInputStream(uri)
+                    ?.bufferedReader(Charsets.UTF_8)
+                    ?.use { it.readText() }
+                    ?: return@withContext LoadLocalHtmlResult.ReadFailed
+
+                when {
+                    html.isBlank() -> LoadLocalHtmlResult.Empty
+                    html.length > FetcherViewModel.MAX_HTML_SIZE -> LoadLocalHtmlResult.TooLarge(html.length)
+                    else -> {
+                        setPendingLocalHtml(html)
+                        LoadLocalHtmlResult.Success
+                    }
+                }
+            } catch (e: Exception) {
+                Timber.w(e, "loadLocalHtml: failed to read uri=$uri")
+                LoadLocalHtmlResult.ReadFailed
+            }
         }
     }
 
