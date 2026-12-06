@@ -58,8 +58,8 @@ object DataValidator {
     }
 
     fun validateCorrectIndices(indices: List<Int>, options: List<String>): List<Int> {
-        if (options.isEmpty() || indices.isEmpty()) return listOf(0)
-        return indices.filter { it in options.indices }.ifEmpty { listOf(0) }
+        if (options.isEmpty() || indices.isEmpty()) return emptyList()
+        return indices.filter { it in options.indices }
     }
 
     fun validateTitle(title: String): String = sanitizeString(title, MAX_TITLE_LENGTH)

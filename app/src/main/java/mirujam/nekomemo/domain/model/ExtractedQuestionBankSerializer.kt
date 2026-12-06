@@ -140,10 +140,18 @@ object ExtractedQuestionBankSerializer {
                     }
 
                     // Parse correctIndices - support both new (array) and legacy (single int) formats
+                    val type = QuestionType.fromLegacyString(
+                        qJson.optString("type", "SINGLE_CHOICE").ifBlank { "SINGLE_CHOICE" }
+                    )
                     val correctIndices = parseCorrectIndices(qJson, sanitizedOptions)
+                    if (type != QuestionType.FILL_BLANK && type != QuestionType.SHORT_ANSWER && correctIndices.isEmpty()) {
+                        Timber.w("fromJson: Skipping question $i due to missing correct answer")
+                        parseErrors++
+                        continue
+                    }
 
                     val question = ExtractedQuestion(
-                        type = QuestionType.fromLegacyString(qJson.optString("type", "SINGLE_CHOICE").ifBlank { "SINGLE_CHOICE" }),
+                        type = type,
                         content = content,
                         options = sanitizedOptions,
                         correctAnswer = qJson.optString("correctAnswer", ""),
@@ -196,6 +204,6 @@ object ExtractedQuestionBankSerializer {
             return DataValidator.validateCorrectIndices(listOf(legacyIndex), options)
         }
 
-        return listOf(0)
+        return emptyList()
     }
 }

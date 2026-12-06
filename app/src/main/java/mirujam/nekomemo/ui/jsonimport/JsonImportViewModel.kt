@@ -234,10 +234,14 @@ class JsonImportViewModel @Inject constructor(
                         continue
                     }
 
-                    val correctIndices = parseCorrectIndices(qJson, options)
                     val type = QuestionType.fromLegacyString(
                         qJson.optString("type", "SINGLE_CHOICE").ifBlank { "SINGLE_CHOICE" }
                     )
+                    val correctIndices = parseCorrectIndices(qJson, options)
+                    if (type != QuestionType.FILL_BLANK && type != QuestionType.SHORT_ANSWER && correctIndices.isEmpty()) {
+                        skippedCount++
+                        continue
+                    }
 
                     validQuestions.add(
                         ExtractedQuestion(
@@ -275,6 +279,6 @@ class JsonImportViewModel @Inject constructor(
             return DataValidator.validateCorrectIndices(listOf(legacyIndex), options)
         }
 
-        return listOf(0)
+        return emptyList()
     }
 }

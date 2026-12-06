@@ -165,6 +165,10 @@ class BankExportImportUseCase @Inject constructor(
 
         // Parse correctIndices - support both new (array) and legacy (single int) formats
         val correctIndices = parseCorrectIndices(qJson, options)
+        if (requiresOptions && correctIndices.isEmpty()) {
+            Timber.w("Question $index: Missing or invalid correct answer, skipping")
+            return null
+        }
 
         return Question(
             questionBankId = 0,
@@ -189,7 +193,7 @@ class BankExportImportUseCase @Inject constructor(
             return DataValidator.validateCorrectIndices(listOf(legacyIndex), options)
         }
 
-        return listOf(0)
+        return emptyList()
     }
 
     private fun parseAndValidateOptions(optionsArray: JSONArray): List<String> {
