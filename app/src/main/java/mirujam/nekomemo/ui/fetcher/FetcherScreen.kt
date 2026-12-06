@@ -105,13 +105,8 @@ fun FetcherScreen(
     val showFallbackDialog = uiState.showFallbackDialog
     val fallbackMissingCount = uiState.fallbackMissingCount
 
-    // 调试用：设置页传入的本地 HTML。同步消费以确保 WebView 不加载网络页面。
-    val localHtml = remember { viewModel.consumePendingLocalHtml() }
-    val isLocalMode = localHtml != null
-
-    LaunchedEffect(localHtml) {
-        localHtml?.let { viewModel.parseHtml(it) }
-    }
+    // 调试用：本地 HTML 模式由 ViewModel 持有，配置变更后不会退回 WebView 模式
+    val isLocalMode = uiState.isLocalMode
 
     var showHtmlSheet by rememberSaveable { mutableStateOf(false) }
     var htmlContent by rememberSaveable { mutableStateOf("") }

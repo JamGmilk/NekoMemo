@@ -44,6 +44,15 @@ class FetcherViewModel @Inject constructor(
     /** 待用户确认后用学生答案回退重新解析的 HTML 缓存 */
     private var pendingHtml: String? = null
 
+    init {
+        // 调试用：设置页传入的本地 HTML。在 ViewModel 存活期内只消费一次，
+        // 配置变更（如旋转）重建界面后仍保持本地模式，避免闪现学习通 WebView。
+        sharedDataStore.getAndClearPendingLocalHtml()?.let { html ->
+            _uiState.value = _uiState.value.copy(isLocalMode = true)
+            parseHtml(html)
+        }
+    }
+
     fun setCurrentUrl(url: String) {
         _uiState.value = _uiState.value.copy(currentUrl = url, urlInput = url)
     }
@@ -273,7 +282,4 @@ class FetcherViewModel @Inject constructor(
         sharedDataStore.clearSaveResult()
         return result
     }
-
-    /** 调试用：消费从设置页传入的本地 HTML（读取后即清空，仅返回一次）。 */
-    fun consumePendingLocalHtml(): String? = sharedDataStore.getAndClearPendingLocalHtml()
 }
