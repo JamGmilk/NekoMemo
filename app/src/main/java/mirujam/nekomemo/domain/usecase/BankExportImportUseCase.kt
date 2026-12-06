@@ -90,42 +90,39 @@ class BankExportImportUseCase @Inject constructor(
             throw IllegalArgumentException("Invalid bank title")
         }
 
-        val categoryId = resolveCategoryId(bankJson)
-
-        Timber.d("Creating bank with title='$title', categoryId=$categoryId")
-
         val questionsArray = bankJson.optJSONArray("questions")
-        if (questionsArray == null) {
-            Timber.d("No questions array found, creating empty bank")
-            return@withContext repository.createBankWithQuestions(
-                QuestionBank(title = title, categoryId = categoryId),
-                emptyList()
-            )
-        }
-
-        if (questionsArray.length() > DataValidator.MAX_QUESTIONS_COUNT) {
-            Timber.w("Questions count ${questionsArray.length()} exceeds limit ${DataValidator.MAX_QUESTIONS_COUNT}, truncating")
-        }
 
         val validQuestions = mutableListOf<Question>()
         var skippedCount = 0
 
-        val maxQuestions = minOf(questionsArray.length(), DataValidator.MAX_QUESTIONS_COUNT)
+        if (questionsArray == null) {
+            Timber.d("No questions array found, creating empty bank")
+        } else {
+            if (questionsArray.length() > DataValidator.MAX_QUESTIONS_COUNT) {
+                Timber.w("Questions count ${questionsArray.length()} exceeds limit ${DataValidator.MAX_QUESTIONS_COUNT}, truncating")
+            }
 
-        for (i in 0 until maxQuestions) {
-            try {
-                val qJson = questionsArray.getJSONObject(i)
-                val question = validateAndCreateQuestion(qJson, i)
-                if (question != null) {
-                    validQuestions.add(question)
-                } else {
+            val maxQuestions = minOf(questionsArray.length(), DataValidator.MAX_QUESTIONS_COUNT)
+
+            for (i in 0 until maxQuestions) {
+                try {
+                    val qJson = questionsArray.getJSONObject(i)
+                    val question = validateAndCreateQuestion(qJson, i)
+                    if (question != null) {
+                        validQuestions.add(question)
+                    } else {
+                        skippedCount++
+                    }
+                } catch (e: Exception) {
+                    Timber.w("Skipping invalid question at index $i: ${e.message}")
                     skippedCount++
                 }
-            } catch (e: Exception) {
-                Timber.w("Skipping invalid question at index $i: ${e.message}")
-                skippedCount++
             }
         }
+
+        // 题目校验完成后再解析/创建分类，避免导入失败时留下无用的空分类
+        val categoryId = resolveCategoryId(bankJson)
+        Timber.d("Creating bank with title='$title', categoryId=$categoryId")
 
         val bankId = repository.createBankWithQuestions(
             QuestionBank(title = title, categoryId = categoryId),
@@ -216,8 +213,8 @@ class BankExportImportUseCase @Inject constructor(
         return validatedOptions
     }
 
-    suspend fun duplicateBank(bankId: Long): Long {
-        return repository.duplicateBank(bankId)
+    suspend fun duplicateBank(bankId: Long, copySuffix: String): Long {
+        return repository.duplicateBank(bankId, copySuffix)
     }
 
     private suspend fun resolveCategoryId(bankJson: JSONObject): Long {

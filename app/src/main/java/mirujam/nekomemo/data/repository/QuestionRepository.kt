@@ -96,13 +96,13 @@ class QuestionRepository @Inject constructor(
         questionBankDao.deleteAll()
     }
 
-    suspend fun duplicateBank(bankId: Long): Long {
+    suspend fun duplicateBank(bankId: Long, copySuffix: String): Long {
         return database.withTransaction {
             val originalBank = questionBankDao.getBankById(bankId) ?: return@withTransaction -1L
             val newBankId = questionBankDao.insertBank(
                 originalBank.copy(
                     id = 0,
-                    title = "${originalBank.title} (Copy)",
+                    title = originalBank.title + copySuffix,
                     createdAt = System.currentTimeMillis()
                 )
             )

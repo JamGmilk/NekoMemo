@@ -16,6 +16,8 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
 import mirujam.nekomemo.R
 import mirujam.nekomemo.domain.model.Category
 import mirujam.nekomemo.domain.model.QuestionBank
@@ -36,7 +38,8 @@ import kotlin.time.Duration.Companion.milliseconds
 class LibraryViewModel @Inject constructor(
     private val repository: QuestionRepository,
     private val categoryRepository: CategoryRepository,
-    private val bankExportImportUseCase: BankExportImportUseCase
+    private val bankExportImportUseCase: BankExportImportUseCase,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val exportDelegate = ExportDelegate(viewModelScope, bankExportImportUseCase)
@@ -61,15 +64,21 @@ class LibraryViewModel @Inject constructor(
     private val _selectedCategoryId = MutableStateFlow<Long?>(null)
     val selectedCategoryId: StateFlow<Long?> = _selectedCategoryId.asStateFlow()
 
-    // Use a Collator-based Comparator for QuestionBank.title so that Chinese/Japanese/Korean
-    // characters are sorted in a locale-aware order. A raw Collator is a Comparator<Any> and
-    // would otherwise throw ClassCastException when applied to QuestionBank objects.
-    private val titleComparator: Comparator<QuestionBank> = run {
-        val collator = Collator.getInstance(Locale.getDefault()).apply {
-            // PRIMARY strength ignores accents/case and works well for CJK locale-aware sorting.
-            strength = Collator.PRIMARY
+    // Collator 依赖系统语言，语言切换后需重建；按 Locale 缓存避免每次排序重复创建。
+    private var collatorLocale: Locale? = null
+    private var collator: Collator? = null
+
+    private fun titleComparator(): Comparator<QuestionBank> {
+        val locale = Locale.getDefault()
+        if (collatorLocale != locale || collator == null) {
+            collator = Collator.getInstance(locale).apply {
+                // PRIMARY strength ignores accents/case and works well for CJK locale-aware sorting.
+                strength = Collator.PRIMARY
+            }
+            collatorLocale = locale
         }
-        Comparator { a, b -> collator.compare(a.title, b.title) }
+        val current = collator!!
+        return Comparator { a, b -> current.compare(a.title, b.title) }
     }
 
     val filteredBanks: StateFlow<List<QuestionBank>> = combine(
@@ -88,8 +97,8 @@ class LibraryViewModel @Inject constructor(
         when (sort) {
             SortMode.DATE_DESC -> filtered.sortedByDescending { it.createdAt }
             SortMode.DATE_ASC -> filtered.sortedBy { it.createdAt }
-            SortMode.TITLE_ASC -> filtered.sortedWith(titleComparator)
-            SortMode.TITLE_DESC -> filtered.sortedWith(titleComparator.reversed())
+            SortMode.TITLE_ASC -> filtered.sortedWith(titleComparator())
+            SortMode.TITLE_DESC -> filtered.sortedWith(titleComparator().reversed())
         }
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -173,7 +182,10 @@ class LibraryViewModel @Inject constructor(
 
     fun duplicateBank(bank: QuestionBank) {
         viewModelScope.launch {
-            val newId = bankExportImportUseCase.duplicateBank(bank.id)
+            val newId = bankExportImportUseCase.duplicateBank(
+                bank.id,
+                appContext.getString(R.string.library_duplicate_suffix)
+            )
             _snackbarMessage.value = if (newId > 0) {
                 UiText.StringResource(R.string.library_duplicate_success)
             } else {

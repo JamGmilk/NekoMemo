@@ -58,6 +58,7 @@ import mirujam.nekomemo.domain.model.QuestionType
 import mirujam.nekomemo.navigation.Route
 import mirujam.nekomemo.ui.component.AppTopBar
 import mirujam.nekomemo.ui.component.DialogWithIcon
+import mirujam.nekomemo.ui.component.LocalSnackbarHostState
 import mirujam.nekomemo.ui.component.displayName
 import mirujam.nekomemo.ui.theme.AppShapes
 import mirujam.nekomemo.ui.theme.ButtonShapes
@@ -77,6 +78,8 @@ fun ExtractScreen(
     val categories by viewModel.categories.collectAsStateWithLifecycle()
     val suggestedCategoryId by viewModel.suggestedCategoryId.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val snackbarHostState = LocalSnackbarHostState.current
+    val noDataMessage = stringResource(R.string.extract_no_data_error)
 
     LaunchedEffect(Unit) {
         try {
@@ -93,8 +96,16 @@ fun ExtractScreen(
             } else {
                 Timber.w("No JSON data found in SharedDataStore")
             }
+
+            // 没有数据或反序列化失败时给出提示并返回，避免停留在空白页
+            if (viewModel.questionBank.value == null) {
+                snackbarHostState.showSnackbar(noDataMessage)
+                onBack()
+            }
         } catch (e: Exception) {
             Timber.e(e, "Error loading data from SharedDataStore")
+            snackbarHostState.showSnackbar(noDataMessage)
+            onBack()
         }
     }
 

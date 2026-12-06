@@ -22,6 +22,7 @@
     <string name="library_export">Export</string>
     <string name="library_duplicate">Duplicate</string>
     <string name="library_duplicate_success">Bank duplicated</string>
+    <string name="library_duplicate_suffix"> (Copy)</string>
     <string name="library_duplicate_failed">Failed to duplicate bank</string>
     <string name="library_add">Add</string>
     <string name="library_import_from_file">Import from file</string>
@@ -93,6 +94,7 @@
         <item quantity="other">Saved %1$d questions!</item>
     </plurals>
     <string name="extract_save_error">Error: %1$s</string>
+    <string name="extract_no_data_error">No extracted result available. Please parse the page again.</string>
     <string name="extract_bank_title_label">Bank Title</string>
     <string name="extract_category_label">Category</string>
     <plurals name="extract_save_summary">

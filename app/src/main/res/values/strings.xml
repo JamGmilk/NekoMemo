@@ -23,6 +23,7 @@
     <string name="library_export">导出</string>
     <string name="library_duplicate">复制</string>
     <string name="library_duplicate_success">题库已复制</string>
+    <string name="library_duplicate_suffix">（副本）</string>
     <string name="library_duplicate_failed">题库复制失败</string>
     <string name="library_add">添加</string>
     <string name="library_import_from_file">从文件导入</string>
@@ -88,6 +89,7 @@
         <item quantity="other">已保存 %1$d 道题</item>
     </plurals>
     <string name="extract_save_error">错误：%1$s</string>
+    <string name="extract_no_data_error">没有可用的提取结果，请重新解析页面</string>
     <string name="extract_bank_title_label">题库标题</string>
     <string name="extract_category_label">分类</string>
     <plurals name="extract_save_summary">

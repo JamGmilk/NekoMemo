@@ -197,11 +197,11 @@ class TestViewModel @Inject constructor(
     }
 
     private fun shuffleOptionsForModel(model: QuestionUiModel): QuestionUiModel {
-        val shuffledOptions = model.options.shuffled()
-        val newCorrectIndices = model.correctIndices.mapNotNull { oldIdx ->
-            if (oldIdx in model.options.indices) {
-                shuffledOptions.indexOf(model.options[oldIdx])
-            } else null
+        // 用下标置换保证答案映射正确：选项文本重复时 indexOf 会映射到错误位置
+        val permutation = model.options.indices.shuffled()
+        val shuffledOptions = permutation.map { model.options[it] }
+        val newCorrectIndices = permutation.indices.filter { position ->
+            permutation[position] in model.correctIndices
         }
         return model.copy(options = shuffledOptions, correctIndices = newCorrectIndices)
     }

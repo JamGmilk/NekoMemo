@@ -13,7 +13,7 @@ class HtmlParserUseCase @Inject constructor() {
 
     companion object {
         private val NUMBER_PREFIX_REGEX = Regex("^\\d+\\.\\s*")
-        private val LETTER_PREFIX_REGEX = Regex("^[A-Ha-h]\\.\\s*")
+        private val LETTER_PREFIX_REGEX = Regex("^[A-Ha-h][.．、)）:：]\\s*")
         private val CORRECT_ANSWER_REGEX = Regex("正确答案[:\\s]*([A-Ha-h]+)")
         private val LETTER_REGEX = Regex("[A-Ha-h]")
     }
@@ -54,11 +54,12 @@ class HtmlParserUseCase @Inject constructor() {
 
         for ((index, div) in questionDivs.withIndex()) {
             try {
-                when (val type = parseQuestionType(div, useStudentAnswerAsFallback)) {
+                // 每题只解析一次答案，题型推断与后续构建共用，避免重复遍历 DOM
+                val correctAnswer = parseCorrectAnswer(div, useStudentAnswerAsFallback)
+                when (val type = parseQuestionType(div, correctAnswer)) {
                     QuestionType.SINGLE_CHOICE, QuestionType.MULTIPLE_CHOICE, QuestionType.TRUE_FALSE -> {
                         val content = ExtractedQuestion.sanitizeContent(parseQuestionContent(div))
                         val options = parseOptions(div)
-                        val correctAnswer = parseCorrectAnswer(div, useStudentAnswerAsFallback)
                         val correctIndices = answerToIndices(correctAnswer, options)
 
                         when {
@@ -144,16 +145,16 @@ class HtmlParserUseCase @Inject constructor() {
         )
     }
 
-    private fun parseQuestionType(div: org.jsoup.nodes.Element, useStudentAnswerAsFallback: Boolean): QuestionType {
+    private fun parseQuestionType(div: org.jsoup.nodes.Element, correctAnswer: String): QuestionType {
         val typeSpan = div.select("span.colorShallow").first()
-        val typeText = typeSpan?.text()?.trim() ?: return inferTypeFromStructure(div, useStudentAnswerAsFallback)
+        val typeText = typeSpan?.text()?.trim() ?: return inferTypeFromStructure(div, correctAnswer)
         return when {
             typeText.contains("单选题") -> QuestionType.SINGLE_CHOICE
             typeText.contains("多选题") -> QuestionType.MULTIPLE_CHOICE
             typeText.contains("判断题") -> QuestionType.TRUE_FALSE
             typeText.contains("填空题") -> QuestionType.FILL_BLANK
             typeText.contains("简答题") -> QuestionType.SHORT_ANSWER
-            else -> inferTypeFromStructure(div, useStudentAnswerAsFallback)
+            else -> inferTypeFromStructure(div, correctAnswer)
         }
     }
 
@@ -163,13 +164,12 @@ class HtmlParserUseCase @Inject constructor() {
      * - 正确答案有多个字母 → 多选题
      * - 正确答案只有一个字母 → 单选题
      */
-    private fun inferTypeFromStructure(div: org.jsoup.nodes.Element, useStudentAnswerAsFallback: Boolean): QuestionType {
+    private fun inferTypeFromStructure(div: org.jsoup.nodes.Element, correctAnswer: String): QuestionType {
         // 有填空答案区 → 填空题
         if (div.select("dl.mark_fill dd.rightAnswerContent").isNotEmpty()) {
             return QuestionType.FILL_BLANK
         }
-        // 从正确答案推断：多个字母才是多选题，避免把“正确/错误”等中文答案误判为多选
-        val correctAnswer = parseCorrectAnswer(div, useStudentAnswerAsFallback)
+        // 多个字母才是多选题，避免把“正确/错误”等中文答案误判为多选
         if (lettersToIndices(correctAnswer).size > 1) {
             return QuestionType.MULTIPLE_CHOICE
         }
